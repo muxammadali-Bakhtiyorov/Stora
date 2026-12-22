@@ -1,12 +1,26 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Unbounded", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-surface: #ffffff;
-  --color-canvas: #f7f8fa;
-  --color-line: #e6e9ef;
-  --color-ink: #111827;
-  --color-muted: #6b7280;
+  --color-canvas: #f4f3ef;
+  --color-line: #dfddd6;
+  --color-ink: #161618;
+  --color-muted: #5c5e66;
+  --color-accent: #1b3566;
+  --color-warm: #c99a45;
+}
+
+.dark {
+  --color-surface: #11203b;
+  --color-canvas: #0b1528;
+  --color-line: rgba(148, 179, 224, 0.16);
+  --color-ink: #f2f5fa;
+  --color-muted: #93a6c6;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -19,12 +33,26 @@
     overscroll-behavior-y: contain;
   }
 
+  .dark select option {
+    background-color: #11203b;
+    color: #f2f5fa;
+  }
+
   button,
   [role="button"],
   select,
   a {
     -webkit-tap-highlight-color: transparent;
   }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
@@ -46,12 +74,56 @@
   }
 }
 
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes ambientDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes ambientDriftSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 22px, 0) scale(1.08);
+  }
+}
+
 .animate-in {
   animation: fadeSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-marquee {
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-drift {
+  animation: ambientDrift 12s ease-in-out infinite;
+}
+
+.animate-drift-slow {
+  animation: ambientDriftSlow 16s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-in {
+  .animate-in,
+  .animate-marquee,
+  .animate-drift,
+  .animate-drift-slow {
     animation: none;
   }
 }

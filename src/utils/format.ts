@@ -1,6 +1,10 @@
-import type {CurrencyCode, Product} from '../types';
+import type {CurrencyCode, LanguageCode, Product} from '../types';
+import {getTranslations} from '../i18n/translations';
 
 export const QUICK_UNITS = ['pcs', 'kg', 'g', 'L', 'box', 'pack', 'm'] as const;
+
+export const SAMPLE_TSHIRT_PHOTO = '/src/assets/images/sample_cotton_tshirt_1797927288687.jpg';
+export const SAMPLE_WALLET_PHOTO = '/src/assets/images/sample_leather_wallet_1797927289205.jpg';
 
 export function isStockTracked(product: Pick<Product, 'trackStock'>): boolean {
   return product.trackStock !== false;
@@ -17,49 +21,51 @@ export function formatQuantity(qty: number, unit?: string): string {
 export function allowsDecimalUnit(unit?: string): boolean {
   if (!unit) return false;
   const u = unit.trim().toLowerCase();
-  return ['kg', 'g', 'l', 'ml', 'm', 'cm', 'oz', 'lb'].includes(u);
+  return ['kg', 'g', 'l', 'ml', 'm', 'cm', 'oz', 'lb', 'кг', 'г', 'л', 'м'].includes(u);
 }
 
-export function createSampleProducts(): Product[] {
+export function createSampleProducts(language: LanguageCode = 'en'): Product[] {
   const now = Date.now();
+  const s = getTranslations(language).samples;
+  const defaultUnit = language === 'ru' ? 'шт' : language === 'uz' ? 'dona' : 'pcs';
   return [
     {
       id: 'prod_headphones',
-      name: 'Wireless Headphones',
+      name: s.headphones,
       cost: 420000,
       trackStock: true,
       stock: 14,
-      unit: 'pcs',
+      unit: defaultUnit,
       photo: '/samples/headphones.jpg',
       createdAt: now - 400000,
     },
     {
-      id: 'prod_mug',
-      name: 'Ceramic Coffee Mug',
-      cost: 65000,
+      id: 'prod_tshirt',
+      name: s.tshirt,
+      cost: 145000,
       trackStock: true,
-      stock: 32,
-      unit: 'pcs',
-      photo: '/samples/mug.jpg',
+      stock: 26,
+      unit: defaultUnit,
+      photo: SAMPLE_TSHIRT_PHOTO,
       createdAt: now - 300000,
     },
     {
-      id: 'prod_bottle',
-      name: 'Frosted Glass Bottle',
-      cost: 95000,
+      id: 'prod_wallet',
+      name: s.wallet,
+      cost: 185000,
       trackStock: false,
       stock: 0,
       unit: '',
-      photo: '/samples/bottle.jpg',
+      photo: SAMPLE_WALLET_PHOTO,
       createdAt: now - 200000,
     },
     {
       id: 'prod_notebook',
-      name: 'Linen Hardcover Notebook',
+      name: s.notebook,
       cost: 55000,
       trackStock: true,
       stock: 4,
-      unit: 'pcs',
+      unit: defaultUnit,
       photo: '/samples/notebook.jpg',
       createdAt: now - 100000,
     },

@@ -3,772 +3,1031 @@ import {
   AnimatePresence,
   motion,
   useScroll,
+  useSpring,
   useTransform,
 } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
-  CheckCircle2,
+  BookOpen,
   Download,
-  HardDrive,
+  Headphones,
+  Minus,
   Package,
+  Plus,
   Search,
+  Shirt,
   Smartphone,
-  TrendingUp,
+  Wallet,
   WifiOff,
 } from 'lucide-react';
+import type {LanguageCode} from '../types';
+import type {Translations} from '../i18n/translations';
 import {usePWAInstall} from '../hooks/usePWAInstall';
-import {createSampleProducts, formatMoney, smartSearchProducts} from '../utils/format';
-import {ProductImage} from './ProductImage';
+import {
+  createSampleProducts,
+  formatMoney,
+  smartSearchProducts,
+} from '../utils/format';
+import {LanguageSwitcher} from './LanguageSwitcher';
 
 interface LandingPageProps {
+  language: LanguageCode;
+  t: Translations;
+  onLanguageChange: (lang: LanguageCode) => void;
   onOpenApp: (tab?: 'storage' | 'checkout' | 'settings') => void;
   onOpenApkModal: () => void;
 }
 
-const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-const MONTHLY_BARS = [
-  {m: 'Jan', h: 28},
-  {m: 'Feb', h: 42},
-  {m: 'Mar', h: 36},
-  {m: 'Apr', h: 58},
-  {m: 'May', h: 52},
-  {m: 'Jun', h: 74},
-  {m: 'Jul', h: 66},
-  {m: 'Aug', h: 82},
-  {m: 'Sep', h: 70},
-  {m: 'Oct', h: 90},
-  {m: 'Nov', h: 78},
-  {m: 'Dec', h: 96},
+const MONTHLY_VALUES = [
+  4200000,
+  5800000,
+  5100000,
+  7400000,
+  6900000,
+  9200000,
+  8400000,
+  10800000,
+  9600000,
+  12400000,
+  11200000,
+  13900000,
 ];
 
-const HERO_DEMO_STEPS = [
-  {query: 'mug', productId: 'prod_mug', qty: 3},
-  {query: 'head', productId: 'prod_headphones', qty: 1},
-  {query: 'bottle', productId: 'prod_bottle', qty: 2},
-];
+const HERO_QUERY_BY_LANG: Record<LanguageCode, Array<{query: string; id: string; qty: number}>> = {
+  en: [
+    {query: 'headphones', id: 'prod_headphones', qty: 1},
+    {query: 'shirt', id: 'prod_tshirt', qty: 3},
+    {query: 'wallet', id: 'prod_wallet', qty: 2},
+  ],
+  ru: [
+    {query: 'наушники', id: 'prod_headphones', qty: 1},
+    {query: 'футболка', id: 'prod_tshirt', qty: 3},
+    {query: 'кошелёк', id: 'prod_wallet', qty: 2},
+  ],
+  uz: [
+    {query: 'quloqchin', id: 'prod_headphones', qty: 1},
+    {query: 'futbolka', id: 'prod_tshirt', qty: 3},
+    {query: 'hamyon', id: 'prod_wallet', qty: 2},
+  ],
+};
 
-const MARQUEE_ITEMS = [
-  'Product Photos',
-  'Smart Search Checkout',
-  'Unitless or Tracked',
-  'Annual Earnings Chart',
-  'Offline IndexedDB',
-  'Decimal Units (kg, L, m)',
-  'JSON Backups',
-  'Single-Click Install',
-];
+const DEFAULT_DEMO_QUERY: Record<LanguageCode, string> = {
+  en: 'shirt',
+  ru: 'футб',
+  uz: 'futb',
+};
+
+const UNIT_PRESETS_BY_LANG: Record<LanguageCode, string[]> = {
+  en: ['pcs', 'kg', 'L', 'box'],
+  ru: ['шт', 'кг', 'л', 'кор'],
+  uz: ['dona', 'kg', 'L', 'quti'],
+};
+
+const ITEM_STYLE: Record<
+  string,
+  {bg: string; softBg: string; text: string; lightText: string; icon: React.ReactNode}
+> = {
+  prod_headphones: {
+    bg: 'bg-[#1B3566]',
+    softBg: 'bg-[#15284D]',
+    text: 'text-[#1B3566]',
+    lightText: 'text-[#93B4E8]',
+    icon: <Headphones className="w-6 h-6 text-[#F5F7FA]" />,
+  },
+  prod_tshirt: {
+    bg: 'bg-[#C99A45]',
+    softBg: 'bg-[#21242D]',
+    text: 'text-[#9E7324]',
+    lightText: 'text-[#E3C17B]',
+    icon: <Shirt className="w-6 h-6 text-[#0B1528]" />,
+  },
+  prod_wallet: {
+    bg: 'bg-[#2C3E61]',
+    softBg: 'bg-[#14233F]',
+    text: 'text-[#0B1528]',
+    lightText: 'text-[#B5C6E0]',
+    icon: <Wallet className="w-6 h-6 text-[#F5F7FA]" />,
+  },
+  prod_notebook: {
+    bg: 'bg-[#3C4673]',
+    softBg: 'bg-[#172140]',
+    text: 'text-[#3C4673]',
+    lightText: 'text-[#B5BEE8]',
+    icon: <BookOpen className="w-6 h-6 text-[#F5F7FA]" />,
+  },
+};
 
 export const LandingPage: React.FC<LandingPageProps> = ({
+  language,
+  t,
+  onLanguageChange,
   onOpenApp,
   onOpenApkModal,
 }) => {
   const {isInstallable, isInstalled, install} = usePWAInstall();
-  const demoProducts = useMemo(() => createSampleProducts(), []);
-  const [heroStep, setHeroStep] = useState(0);
-  const [searchDemoQuery, setSearchDemoQuery] = useState('mug');
-  const [searchDemoQty, setSearchDemoQty] = useState(2);
-  const [unitDemoTracked, setUnitDemoTracked] = useState(true);
-  const heroRef = useRef<HTMLElement>(null);
+  const demoProducts = useMemo(() => createSampleProducts(language), [language]);
+  const heroDemo = HERO_QUERY_BY_LANG[language];
+  const [heroIndex, setHeroIndex] = useState(0);
 
-  const {scrollYProgress} = useScroll({
-    target: heroRef,
+  // Interactive Smart Search state
+  const [searchQuery, setSearchQuery] = useState(DEFAULT_DEMO_QUERY[language]);
+  const [demoQty, setDemoQty] = useState(2);
+
+  // Interactive Units state (empty string represents "no unit")
+  const [unitTracked, setUnitTracked] = useState(true);
+  const [selectedUnit, setSelectedUnit] = useState<string>(UNIT_PRESETS_BY_LANG[language][0]);
+
+  // Interactive Chart hover state
+  const [hoveredMonth, setHoveredMonth] = useState<number>(11);
+
+  // Global scroll progress line
+  const {scrollYProgress: pageProgress} = useScroll();
+  const scaleX = useSpring(pageProgress, {stiffness: 240, damping: 32, restDelta: 0.001});
+
+  // Hero scroll parallax
+  const heroSectionRef = useRef<HTMLElement>(null);
+  const {scrollYProgress: heroScroll} = useScroll({
+    target: heroSectionRef,
     offset: ['start start', 'end start'],
   });
-  const phoneY = useTransform(scrollYProgress, [0, 1], [0, -48]);
-  const phoneRotate = useTransform(scrollYProgress, [0, 1], [0, -2.5]);
-  const floatCardY = useTransform(scrollYProgress, [0, 1], [0, -76]);
+  const stageY = useTransform(heroScroll, [0, 1], [0, -44]);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setHeroStep((prev) => (prev + 1) % HERO_DEMO_STEPS.length);
+    setSearchQuery(DEFAULT_DEMO_QUERY[language]);
+    setSelectedUnit((prev) => (prev === '' ? '' : UNIT_PRESETS_BY_LANG[language][0]));
+  }, [language]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroIndex((i) => (i + 1) % heroDemo.length);
     }, 3200);
-    return () => window.clearInterval(id);
-  }, []);
+    return () => window.clearInterval(timer);
+  }, [heroDemo.length]);
 
-  const activeHeroDemo = HERO_DEMO_STEPS[heroStep];
-  const activeHeroProduct =
-    demoProducts.find((p) => p.id === activeHeroDemo.productId) ?? demoProducts[0];
+  const currentHero = heroDemo[heroIndex % heroDemo.length];
+  const currentHeroProduct =
+    demoProducts.find((p) => p.id === currentHero.id) ?? demoProducts[0];
+  const currentHeroStyle = ITEM_STYLE[currentHeroProduct.id] ?? ITEM_STYLE.prod_headphones;
 
-  const demoMatches = useMemo(
-    () => smartSearchProducts(demoProducts, searchDemoQuery || ' '),
-    [demoProducts, searchDemoQuery]
+  const searchMatches = useMemo(
+    () =>
+      searchQuery.trim()
+        ? smartSearchProducts(demoProducts, searchQuery)
+        : demoProducts,
+    [demoProducts, searchQuery]
   );
-  const featuredDemoMatch = searchDemoQuery.trim() ? demoMatches[0] : demoProducts[1];
+  const activeMatch = searchMatches[0] ?? demoProducts[1];
+
+  const monthlyData = useMemo(
+    () =>
+      MONTHLY_VALUES.map((value, idx) => ({
+        month: t.months[idx],
+        value,
+      })),
+    [t.months]
+  );
+
+  const maxRevenue = useMemo(() => Math.max(...MONTHLY_VALUES), []);
+  const annualTotal = useMemo(() => MONTHLY_VALUES.reduce((sum, v) => sum + v, 0), []);
+
+  // SVG trendline points normalized to 0..1000 x 0..200
+  const trendPoints = useMemo(
+    () =>
+      monthlyData.map((d, idx) => {
+        const x = (idx / (monthlyData.length - 1)) * 1000;
+        const pct = Math.max(12, Math.round((d.value / maxRevenue) * 100));
+        const y = 200 - pct * 1.72;
+        return {x, y};
+      }),
+    [monthlyData, maxRevenue]
+  );
+
+  const trendPath = useMemo(
+    () =>
+      trendPoints
+        .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+        .join(' '),
+    [trendPoints]
+  );
+
+  const activePoint = trendPoints[hoveredMonth] ?? trendPoints[trendPoints.length - 1];
+
+  const marqueeItems = useMemo(
+    () => [
+      t.nav.storage,
+      t.nav.checkout,
+      t.landing.navUnits,
+      t.landing.navEarnings,
+      t.landing.specOfflineTitle,
+      t.landing.specBackupTitle,
+      'Android APK',
+      'EN · RU · UZ',
+    ],
+    [t]
+  );
 
   const handleDownloadClick = async () => {
     if (isInstallable) {
-      const accepted = await install();
-      if (accepted) return;
+      const ok = await install();
+      if (ok) return;
     }
     onOpenApkModal();
   };
 
-  const downloadButtonLabel = isInstalled
-    ? 'Open Installed App'
+  const downloadLabel = isInstalled
+    ? t.landing.openInstalled
     : isInstallable
-      ? 'Install App (1-Click)'
-      : 'Download APK / App';
+      ? t.landing.installOneClick
+      : t.landing.downloadApk;
+
+  const defaultUnitLabel = language === 'ru' ? 'шт' : language === 'uz' ? 'dona' : 'pcs';
 
   return (
-    <div className="min-h-[100dvh] bg-canvas text-ink overflow-x-clip">
-      {/* Top Bar (Strict 3-zone contract) */}
-      <header className="sticky top-0 z-40 bg-canvas/85 backdrop-blur-md border-b border-line/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <div className="min-h-[100dvh] bg-white text-[#0B1528] overflow-x-clip selection:bg-[#D5E2F5] selection:text-[#0B1528]">
+      {/* Rich Midnight Blue Header */}
+      <header className="sticky top-0 z-40 bg-[#0B1528]/95 backdrop-blur-md border-b border-white/[0.08]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
           <a
             href="#top"
-            className="text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="flex items-center gap-2.5 font-display text-base font-bold tracking-tight text-[#F5F7FA] whitespace-nowrap shrink-0"
           >
-            <span className="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center">
+            <span className="w-8 h-8 rounded-lg bg-[#1A315A] border border-white/15 text-[#E3C17B] flex items-center justify-center">
               <Package className="w-4 h-4" />
             </span>
             <span>Stora</span>
           </a>
 
           <nav
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-muted"
-            aria-label="Landing navigation"
+            className="hidden md:flex items-center gap-8 text-sm font-medium text-[#A6B6CF]"
+            aria-label="Primary"
           >
-            <a href="#features" className="hover:text-ink transition-colors whitespace-nowrap shrink-0">
-              Features
+            <a href="#checkout-demo" className="hover:text-[#F5F7FA] transition-colors whitespace-nowrap">
+              {t.landing.navCheckout}
             </a>
-            <a href="#workflow" className="hover:text-ink transition-colors whitespace-nowrap shrink-0">
-              Workflow
+            <a href="#units-demo" className="hover:text-[#F5F7FA] transition-colors whitespace-nowrap">
+              {t.landing.navUnits}
             </a>
-            <a href="#offline" className="hover:text-ink transition-colors whitespace-nowrap shrink-0">
-              Offline
+            <a href="#earnings-demo" className="hover:text-[#F5F7FA] transition-colors whitespace-nowrap">
+              {t.landing.navEarnings}
             </a>
-            <a href="#download" className="hover:text-ink transition-colors whitespace-nowrap shrink-0">
-              Download
+            <a href="#download" className="hover:text-[#F5F7FA] transition-colors whitespace-nowrap">
+              {t.landing.navDownload}
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => onOpenApp('storage')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ink hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>Open App</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center shrink-0">
+            <LanguageSwitcher language={language} onChange={onLanguageChange} compact tone="dark" />
+          </div>
         </div>
+
+        {/* Hairline Satin Gold Scroll Progress */}
+        <motion.div
+          style={{scaleX, transformOrigin: '0% 50%'}}
+          className="h-[2px] w-full bg-[#C99A45]"
+        />
       </header>
 
-      {/* Hero Section */}
+      {/* BAND 1: Tailored Midnight Blue Hero */}
       <section
         id="top"
-        ref={heroRef}
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28"
+        ref={heroSectionRef}
+        className="relative bg-[#0B1528] text-[#F5F7FA] overflow-hidden"
       >
+        {/* Subtle depth vignette — rich midnight atmosphere, no grid or neon */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-0 w-[520px] h-[520px] rounded-full bg-emerald-500/[0.08] blur-3xl"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 60% at 80% 45%, rgba(28, 56, 108, 0.45), transparent 72%)',
+          }}
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center relative">
-          {/* Left Copy */}
-          <div className="lg:col-span-6 space-y-6 sm:space-y-7 text-center lg:text-left">
-            <motion.p
-              initial={{opacity: 0, y: 12}}
-              animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.45, ease: EASE_OUT}}
-              className="text-xs sm:text-sm font-medium text-muted tracking-wide"
-            >
-              Offline inventory · Smart checkout · Mobile first
-            </motion.p>
-
-            <motion.h1
-              initial={{opacity: 0, y: 20}}
-              animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.6, delay: 0.06, ease: EASE_OUT}}
-              className="font-bold tracking-[-0.03em] leading-[1.04] text-ink [text-wrap:balance]"
-              style={{fontSize: 'clamp(2.5rem, 5vw, 4.25rem)'}}
-            >
-              Your shop, stored right on your phone.
-            </motion.h1>
-
-            <motion.p
-              initial={{opacity: 0, y: 16}}
-              animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.55, delay: 0.14, ease: EASE_OUT}}
-              className="text-base sm:text-lg text-muted leading-relaxed max-w-xl mx-auto lg:mx-0"
-            >
-              Save product names, costs, and photos directly on your device. Ring up customers with instant search and track annual earnings without cloud logins or subscriptions.
-            </motion.p>
-
-            <motion.div
-              initial={{opacity: 0, y: 16}}
-              animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.5, delay: 0.22, ease: EASE_OUT}}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1"
-            >
-              <button
-                type="button"
-                onClick={() => onOpenApp('storage')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-ink hover:bg-slate-800 active:scale-[0.98] text-white text-sm sm:text-base font-semibold shadow-lg shadow-ink/10 transition-all whitespace-nowrap cursor-pointer"
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 lg:py-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 lg:gap-12 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-7 space-y-6 sm:space-y-8 text-center lg:text-left">
+              <motion.h1
+                initial={{opacity: 0, y: 18}}
+                animate={{opacity: 1, y: 0}}
+                transition={{duration: 0.6, ease: EASE}}
+                className="font-display font-bold tracking-[-0.03em] leading-[1.09] text-[#F5F7FA] [text-wrap:balance]"
+                style={{fontSize: 'clamp(2rem, 4.4vw, 3.6rem)'}}
               >
-                <span>Use in Browser</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                {t.landing.heroTitle}
+              </motion.h1>
 
-              <button
-                type="button"
-                onClick={() => (isInstalled ? onOpenApp('storage') : void handleDownloadClick())}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm sm:text-base font-semibold shadow-lg shadow-emerald-600/20 transition-all whitespace-nowrap cursor-pointer"
+              <motion.p
+                initial={{opacity: 0, y: 12}}
+                animate={{opacity: 1, y: 0}}
+                transition={{duration: 0.52, delay: 0.08, ease: EASE}}
+                className="text-base sm:text-lg text-[#A9B9D2] leading-relaxed max-w-xl mx-auto lg:mx-0"
               >
-                <Download className="w-4 h-4" />
-                <span>{downloadButtonLabel}</span>
-              </button>
-            </motion.div>
+                {t.landing.heroSub}
+              </motion.p>
 
-            <motion.div
-              initial={{opacity: 0}}
-              animate={{opacity: 1}}
-              transition={{duration: 0.5, delay: 0.34}}
-              className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-1 text-xs text-muted pt-1"
-            >
-              <span>No account required</span>
-              <span aria-hidden="true">·</span>
-              <span>Works 100% offline</span>
-              <span aria-hidden="true">·</span>
-              <span>Units or unitless</span>
-            </motion.div>
-          </div>
+              <motion.div
+                initial={{opacity: 0, y: 12}}
+                animate={{opacity: 1, y: 0}}
+                transition={{duration: 0.5, delay: 0.16, ease: EASE}}
+                className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 sm:gap-7 pt-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => onOpenApp('storage')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#F5F7FA] hover:bg-white active:scale-[0.98] text-[#0B1528] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <span>{t.landing.useInSite}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
 
-          {/* Right: Kinetic Phone Showcase */}
-          <div className="lg:col-span-6 flex justify-center lg:justify-end relative">
-            <motion.div
-              style={{y: phoneY, rotate: phoneRotate}}
-              initial={{opacity: 0, y: 28, scale: 0.96}}
-              animate={{opacity: 1, y: 0, scale: 1}}
-              transition={{duration: 0.7, delay: 0.12, ease: EASE_OUT}}
-              className="relative w-full max-w-[320px] sm:max-w-[340px]"
-            >
-              {/* Phone Frame */}
-              <div className="bg-ink rounded-[2.6rem] p-2.5 shadow-2xl shadow-slate-900/20 border border-slate-800">
-                <div className="bg-canvas rounded-[2rem] overflow-hidden">
-                  {/* Minimal App Chrome */}
-                  <div className="bg-surface px-4 py-3 border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-ink text-white flex items-center justify-center">
-                        <Package className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="text-sm font-semibold text-ink">Stora</span>
-                    </div>
-                    <span className="text-[11px] font-medium text-emerald-700">Checkout</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    isInstalled ? onOpenApp('storage') : void handleDownloadClick()
+                  }
+                  className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#E3C17B] hover:text-[#F2D9A2] underline underline-offset-4 decoration-[#C99A45]/50 hover:decoration-[#F2D9A2] transition-colors whitespace-nowrap cursor-pointer py-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{downloadLabel}</span>
+                </button>
+              </motion.div>
+
+              <p className="text-xs text-[#7D90AF] tracking-wide">
+                {t.landing.heroMeta}
+              </p>
+            </div>
+
+            {/* Right: Sleek Architectural Midnight Checkout Sheet */}
+            <div className="lg:col-span-5 flex justify-center lg:justify-end">
+              <motion.div
+                style={{y: stageY}}
+                initial={{opacity: 0, y: 22}}
+                animate={{opacity: 1, y: 0}}
+                transition={{duration: 0.65, delay: 0.12, ease: EASE}}
+                className="w-full max-w-[368px] rounded-2xl bg-[#101E38] border border-white/[0.11] overflow-hidden"
+              >
+                {/* Header row */}
+                <div className="px-6 py-4 flex items-center justify-between border-b border-white/[0.08]">
+                  <span className="font-display text-xs font-bold text-[#F5F7FA] tracking-wide">
+                    Stora
+                  </span>
+                  <span className="font-mono-num text-[11px] font-semibold text-[#E3C17B]">
+                    {t.landing.mockupCheckout}
+                  </span>
+                </div>
+
+                {/* Live body */}
+                <div className="p-6 space-y-5">
+                  {/* Search input row */}
+                  <div className="flex items-center gap-2.5 pb-3 border-b border-white/15">
+                    <Search className="w-4 h-4 text-[#8CAAD8] shrink-0" />
+                    <AnimatePresence mode="wait">
+                      <motion.span
+                        key={`${language}-${currentHero.query}`}
+                        initial={{opacity: 0, y: 4}}
+                        animate={{opacity: 1, y: 0}}
+                        exit={{opacity: 0, y: -4}}
+                        transition={{duration: 0.22}}
+                        className="text-sm font-semibold text-[#F5F7FA]"
+                      >
+                        {currentHero.query}
+                      </motion.span>
+                    </AnimatePresence>
+                    <motion.span
+                      animate={{opacity: [1, 0, 1]}}
+                      transition={{duration: 0.95, repeat: Infinity}}
+                      className="w-[1.5px] h-4 bg-[#C99A45]"
+                    />
                   </div>
 
-                  {/* Animated Smart Search Inside Mockup */}
-                  <div className="p-3.5 space-y-3">
-                    <div className="bg-surface border border-emerald-500/40 rounded-xl px-3 py-2.5 flex items-center gap-2 shadow-sm">
-                      <Search className="w-4 h-4 text-emerald-600 shrink-0" />
+                  {/* Active item display */}
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentHeroProduct.id}
+                      initial={{opacity: 0, y: 8}}
+                      animate={{opacity: 1, y: 0}}
+                      exit={{opacity: 0, y: -8}}
+                      transition={{duration: 0.28, ease: EASE}}
+                      className="flex items-center gap-4 py-2"
+                    >
+                      <div className={`w-14 h-14 rounded-xl ${currentHeroStyle.bg} flex items-center justify-center shrink-0`}>
+                        {currentHeroStyle.icon}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-[#F5F7FA] truncate">
+                          {currentHeroProduct.name}
+                        </p>
+                        <p className={`text-xs mt-0.5 font-mono-num ${currentHeroStyle.lightText}`}>
+                          {currentHeroProduct.trackStock === false
+                            ? t.landing.mockupUnitless
+                            : t.landing.mockupLeft(
+                                currentHeroProduct.stock,
+                                currentHeroProduct.unit || defaultUnitLabel
+                              )}
+                        </p>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {/* Ledger rows */}
+                  <div className="space-y-2.5 pt-3 border-t border-white/[0.08] text-xs font-mono-num">
+                    <div className="flex items-center justify-between text-[#8FA2C2]">
+                      <span>{t.landing.mockupQty(currentHero.qty)}</span>
+                      <span>× {formatMoney(currentHeroProduct.cost, 'UZS')}</span>
+                    </div>
+                    <div className="flex items-baseline justify-between pt-1">
+                      <span className="font-sans text-xs font-medium text-[#A9B9D2]">
+                        {t.landing.instantTotal}
+                      </span>
                       <AnimatePresence mode="wait">
                         <motion.span
-                          key={activeHeroDemo.query}
+                          key={`${currentHeroProduct.id}-${currentHero.qty}`}
                           initial={{opacity: 0, y: 4}}
                           animate={{opacity: 1, y: 0}}
                           exit={{opacity: 0, y: -4}}
-                          transition={{duration: 0.25}}
-                          className="text-sm font-medium text-ink"
+                          className="text-xl font-bold text-[#F5F7FA]"
                         >
-                          {activeHeroDemo.query}
+                          {formatMoney(currentHeroProduct.cost * currentHero.qty, 'UZS')}
                         </motion.span>
                       </AnimatePresence>
-                      <motion.span
-                        animate={{opacity: [1, 0, 1]}}
-                        transition={{duration: 1, repeat: Infinity}}
-                        className="w-0.5 h-4 bg-emerald-600 rounded-full"
-                      />
                     </div>
+                  </div>
 
-                    {/* Matched Product Card Animation */}
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={activeHeroProduct.id}
-                        initial={{opacity: 0, y: 10, scale: 0.98}}
-                        animate={{opacity: 1, y: 0, scale: 1}}
-                        exit={{opacity: 0, y: -8, scale: 0.98}}
-                        transition={{duration: 0.35, ease: EASE_OUT}}
-                        className="bg-surface border border-line rounded-2xl p-3 flex items-center gap-3 shadow-sm"
+                  {/* Subtle progress line */}
+                  <div className="h-[2px] w-full bg-white/[0.08] overflow-hidden">
+                    <motion.div
+                      key={heroIndex}
+                      initial={{scaleX: 0}}
+                      animate={{scaleX: 1}}
+                      transition={{duration: 3.2, ease: 'linear'}}
+                      style={{transformOrigin: '0% 50%'}}
+                      className="h-full bg-[#C99A45]"
+                    />
+                  </div>
+
+                  <div className="w-full py-3 rounded-lg bg-[#1D396B] text-[#F5F7FA] text-xs font-display font-semibold tracking-tight text-center">
+                    {t.landing.mockupComplete}
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* KINETIC MARQUEE BAND — Deep Midnight Indigo */}
+      <div className="bg-[#142544] text-[#DCE5F5] py-4 overflow-hidden border-y border-white/[0.08]">
+        <div className="flex w-max animate-marquee">
+          {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((word, idx) => (
+            <span
+              key={idx}
+              className="flex items-center font-display text-xs sm:text-sm font-semibold tracking-wide whitespace-nowrap px-5"
+            >
+              <span>{word}</span>
+              <span aria-hidden="true" className="ml-10 w-1.5 h-1.5 rounded-full bg-[#C99A45]" />
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* BAND 2: Crisp Alabaster Linen — Open-Canvas Smart Search */}
+      <section
+        id="checkout-demo"
+        className="scroll-mt-16 bg-[#F6F7F9] border-b border-[#DCE2EC]"
+      >
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <motion.div
+              initial={{opacity: 0, x: -16}}
+              whileInView={{opacity: 1, x: 0}}
+              viewport={{once: true, amount: 0.25}}
+              transition={{duration: 0.52, ease: EASE}}
+              className="lg:col-span-5 space-y-5"
+            >
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.1rem] font-bold tracking-[-0.025em] text-[#0B1528] leading-[1.15] [text-wrap:balance]">
+                {t.landing.checkoutTitle}
+              </h2>
+              <p className="text-base text-[#4B5A73] leading-relaxed">
+                {t.landing.checkoutBody}
+              </p>
+              <p className="text-xs font-semibold text-[#1B3566] pt-1">
+                {t.landing.checkoutHint}
+              </p>
+            </motion.div>
+
+            {/* Open-Canvas Interactive Lookup (no nested card box) */}
+            <motion.div
+              initial={{opacity: 0, y: 18}}
+              whileInView={{opacity: 1, y: 0}}
+              viewport={{once: true, amount: 0.2}}
+              transition={{duration: 0.52, delay: 0.08, ease: EASE}}
+              className="lg:col-span-7 space-y-6"
+            >
+              <div className="flex items-center gap-3.5 pb-3.5 border-b-2 border-[#0B1528]">
+                <Search className="w-5 h-5 text-[#1B3566] shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.landing.checkoutPlaceholder}
+                  aria-label={t.landing.checkoutPlaceholder}
+                  className="w-full bg-transparent text-lg sm:text-xl font-semibold text-[#0B1528] placeholder:text-[#8A97AD] focus:outline-none"
+                />
+              </div>
+
+              <div className="divide-y divide-[#DCE2EC]">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {searchMatches.slice(0, 3).map((item) => {
+                    const selected = item.id === activeMatch.id;
+                    const itemStyle = ITEM_STYLE[item.id] ?? ITEM_STYLE.prod_headphones;
+                    return (
+                      <motion.button
+                        layout
+                        key={item.id}
+                        initial={{opacity: 0, y: 8}}
+                        animate={{opacity: 1, y: 0}}
+                        exit={{opacity: 0, y: -8}}
+                        transition={{duration: 0.22, ease: EASE}}
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery(item.name.split(' ')[0].toLowerCase());
+                        }}
+                        className="w-full py-4 flex items-center justify-between gap-4 text-left group cursor-pointer"
                       >
-                        <ProductImage
-                          src={activeHeroProduct.photo}
-                          alt={activeHeroProduct.name}
-                          className="w-14 h-14 rounded-xl shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-ink truncate">
-                            {activeHeroProduct.name}
-                          </p>
-                          <p className="text-sm font-bold text-emerald-700 tabular-nums mt-0.5">
-                            {formatMoney(activeHeroProduct.cost, 'UZS')}
-                          </p>
-                          <p className="text-[11px] text-muted tabular-nums">
-                            {activeHeroProduct.trackStock === false
-                              ? 'Unitless · Always ready'
-                              : `${activeHeroProduct.stock} ${activeHeroProduct.unit || 'pcs'} in stock`}
-                          </p>
-                        </div>
-                      </motion.div>
-                    </AnimatePresence>
-
-                    {/* Mini Product Grid Preview */}
-                    <div className="grid grid-cols-2 gap-2">
-                      {demoProducts.slice(0, 2).map((p) => (
-                        <div
-                          key={p.id}
-                          className="bg-surface border border-line rounded-xl overflow-hidden"
-                        >
-                          <ProductImage
-                            src={p.photo}
-                            alt={p.name}
-                            className="w-full aspect-[4/3]"
-                          />
-                          <div className="p-2">
-                            <p className="text-[10px] font-semibold text-ink truncate">{p.name}</p>
-                            <p className="text-[11px] font-bold text-ink tabular-nums">
-                              {formatMoney(p.cost, 'UZS')}
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div
+                            className={`w-12 h-12 rounded-lg ${itemStyle.bg} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105`}
+                          >
+                            {itemStyle.icon}
+                          </div>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-base font-bold truncate ${
+                                selected ? 'text-[#0B1528]' : 'text-[#4B5A73] group-hover:text-[#0B1528]'
+                              }`}
+                            >
+                              {item.name}
+                            </p>
+                            <p className="text-sm font-mono-num text-[#64748B]">
+                              {formatMoney(item.cost, 'UZS')}
                             </p>
                           </div>
                         </div>
-                      ))}
-                    </div>
-
-                    {/* Floating Total Bar */}
-                    <div className="bg-ink text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-                      <span className="text-xs text-slate-300 tabular-nums">
-                        {activeHeroDemo.qty}× selected
-                      </span>
-                      <motion.span
-                        key={`${activeHeroProduct.id}-${activeHeroDemo.qty}`}
-                        initial={{opacity: 0, scale: 0.94}}
-                        animate={{opacity: 1, scale: 1}}
-                        className="text-sm font-bold text-emerald-400 tabular-nums"
-                      >
-                        {formatMoney(activeHeroProduct.cost * activeHeroDemo.qty, 'UZS')}
-                      </motion.span>
-                    </div>
-                  </div>
-                </div>
+                        <span
+                          className={`text-xs font-mono-num font-bold whitespace-nowrap ${
+                            selected ? 'text-[#1B3566]' : 'text-[#64748B]'
+                          }`}
+                        >
+                          {item.trackStock === false
+                            ? t.landing.noLimit
+                            : `${item.stock} ${item.unit || defaultUnitLabel}`}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
 
-              {/* Floating Companion Card: Sale Completed */}
-              <motion.div
-                style={{y: floatCardY}}
-                animate={{y: [0, -6, 0]}}
-                transition={{duration: 4.2, repeat: Infinity, ease: 'easeInOut'}}
-                className="hidden sm:flex absolute -left-14 bottom-24 bg-surface border border-line rounded-2xl px-3.5 py-2.5 shadow-xl items-center gap-2.5"
-              >
-                <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-4 h-4" />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold text-ink">Sale saved offline</p>
-                  <p className="text-[11px] text-muted tabular-nums">IndexedDB · instant sync</p>
+              <div className="pt-5 border-t border-[#DCE2EC] flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-semibold text-[#4B5A73]">{t.landing.customerQty}</span>
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDemoQty((q) => Math.max(1, q - 1))}
+                      className="w-9 h-9 rounded-lg border border-[#C5CFE0] bg-white hover:border-[#0B1528] hover:text-[#0B1528] flex items-center justify-center text-[#0B1528] transition-colors cursor-pointer"
+                      aria-label="-"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="w-8 text-center text-base font-mono-num font-bold text-[#0B1528]">
+                      {demoQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDemoQty((q) => Math.min(99, q + 1))}
+                      className="w-9 h-9 rounded-lg border border-[#C5CFE0] bg-white hover:border-[#0B1528] hover:text-[#0B1528] flex items-center justify-center text-[#0B1528] transition-colors cursor-pointer"
+                      aria-label="+"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </motion.div>
 
-              {/* Floating Companion Card: Annual Spark */}
-              <motion.div
-                animate={{y: [0, 5, 0]}}
-                transition={{duration: 4.8, repeat: Infinity, ease: 'easeInOut', delay: 0.6}}
-                className="hidden sm:block absolute -right-10 top-14 bg-surface border border-line rounded-2xl p-3 shadow-xl w-36"
-              >
-                <div className="flex items-center justify-between text-[10px] font-medium text-muted mb-2">
-                  <span>Annual</span>
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                <div className="text-right">
+                  <p className="text-xs font-medium text-[#64748B]">{t.landing.instantTotal}</p>
+                  <motion.p
+                    key={`${activeMatch.id}-${demoQty}`}
+                    initial={{scale: 1.05, color: '#1B3566'}}
+                    animate={{scale: 1, color: '#0B1528'}}
+                    transition={{duration: 0.25, ease: EASE}}
+                    className="text-2xl sm:text-3xl font-mono-num font-bold tracking-tight"
+                  >
+                    {formatMoney(activeMatch.cost * demoQty, 'UZS')}
+                  </motion.p>
                 </div>
-                <div className="flex items-end gap-1 h-9">
-                  {[35, 55, 42, 70, 62, 88, 95].map((height, idx) => (
-                    <motion.span
-                      key={idx}
-                      initial={{scaleY: 0}}
-                      animate={{scaleY: 1}}
-                      transition={{duration: 0.5, delay: 0.3 + idx * 0.06, ease: EASE_OUT}}
-                      style={{height: `${height}%`, transformOrigin: 'bottom'}}
-                      className={`flex-1 rounded-sm ${idx >= 5 ? 'bg-emerald-600' : 'bg-slate-200'}`}
-                    />
-                  ))}
-                </div>
-              </motion.div>
+              </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Subtle Kinetic Ticker */}
-      <div className="border-y border-line bg-surface py-3.5 overflow-hidden">
-        <motion.div
-          animate={{x: ['0%', '-50%']}}
-          transition={{duration: 28, repeat: Infinity, ease: 'linear'}}
-          className="flex items-center gap-10 whitespace-nowrap w-max"
-        >
-          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, i) => (
-            <span
-              key={`${item}-${i}`}
-              className="text-xs sm:text-sm font-medium text-muted tracking-tight flex items-center gap-10"
+      {/* BAND 3: Deep Midnight Blue — Interactive Units vs Unitless Stage */}
+      <section
+        id="units-demo"
+        className="scroll-mt-16 bg-[#0E1B33] text-[#F5F7FA]"
+      >
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <motion.div
+              initial={{opacity: 0, y: 18}}
+              whileInView={{opacity: 1, y: 0}}
+              viewport={{once: true, amount: 0.25}}
+              transition={{duration: 0.52, ease: EASE}}
+              className="lg:col-span-6 lg:order-1 order-2"
             >
-              <span>{item}</span>
-              <span aria-hidden="true" className="text-slate-300">
-                /
-              </span>
-            </span>
-          ))}
-        </motion.div>
-      </div>
-
-      {/* Bento Capabilities Showcase */}
-      <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10 sm:space-y-12">
-        <motion.div
-          initial={{opacity: 0, y: 18}}
-          whileInView={{opacity: 1, y: 0}}
-          viewport={{once: true, amount: 0.3}}
-          transition={{duration: 0.55, ease: EASE_OUT}}
-          className="max-w-2xl space-y-2.5"
-        >
-          <p className="text-xs font-semibold text-emerald-700">Built for real shops</p>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-ink [text-wrap:balance]">
-            Everything you need to count, sell, and review in seconds.
-          </h2>
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Card 01: Interactive Smart Search */}
-          <motion.div
-            initial={{opacity: 0, y: 22}}
-            whileInView={{opacity: 1, y: 0}}
-            viewport={{once: true, amount: 0.2}}
-            transition={{duration: 0.55, ease: EASE_OUT}}
-            className="lg:col-span-7 bg-surface border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6"
-          >
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted">01. Smart Search Checkout</p>
-              <h3 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
-                Type a product name. See the cost immediately.
-              </h3>
-              <p className="text-sm text-muted">
-                Try it right here—type &ldquo;mug&rdquo;, &ldquo;head&rdquo;, &ldquo;bottle&rdquo;, or &ldquo;note&rdquo; and change quantity.
-              </p>
-            </div>
-
-            <div className="bg-canvas rounded-2xl p-4 space-y-3 border border-line">
-              <div className="relative">
-                <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchDemoQuery}
-                  onChange={(e) => setSearchDemoQuery(e.target.value)}
-                  placeholder="Try typing mug, bottle, headphones..."
-                  aria-label="Interactive smart search demo"
-                  className="w-full pl-10 pr-4 py-2.5 bg-surface border border-line rounded-xl text-base sm:text-sm text-ink focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                />
-              </div>
-
-              {featuredDemoMatch ? (
-                <div className="bg-surface border border-line rounded-xl p-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <ProductImage
-                      src={featuredDemoMatch.photo}
-                      alt={featuredDemoMatch.name}
-                      className="w-12 h-12 rounded-lg shrink-0"
+              <div className="flex flex-col sm:flex-row items-center gap-8 sm:gap-10">
+                {/* Animated SVG Gauge */}
+                <div className="relative w-44 h-44 sm:w-48 sm:h-48 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90">
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r="84"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.1)"
+                      strokeWidth="10"
                     />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink truncate">
-                        {featuredDemoMatch.name}
-                      </p>
-                      <p className="text-xs font-bold text-emerald-700 tabular-nums">
-                        {formatMoney(featuredDemoMatch.cost, 'UZS')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={searchDemoQty}
-                      onChange={(e) => setSearchDemoQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      aria-label="Demo customer quantity"
-                      className="w-14 px-2 py-1.5 bg-canvas border border-line rounded-lg text-center text-sm font-semibold tabular-nums"
+                    <motion.circle
+                      cx="100"
+                      cy="100"
+                      r="84"
+                      fill="none"
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray={527.79}
+                      initial={false}
+                      animate={{
+                        stroke: unitTracked ? '#7FA3E6' : '#D9B36C',
+                        strokeDashoffset: unitTracked ? 527.79 * 0.28 : 0,
+                      }}
+                      transition={{duration: 0.65, ease: EASE}}
                     />
-                    <span className="hidden sm:inline text-sm font-bold text-ink tabular-nums min-w-[100px] text-right">
-                      {formatMoney(featuredDemoMatch.cost * searchDemoQty, 'UZS')}
-                    </span>
+                  </svg>
+
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                    <AnimatePresence mode="wait">
+                      {unitTracked ? (
+                        <motion.div
+                          key={`tracked-${selectedUnit}-${language}`}
+                          initial={{opacity: 0, scale: 0.9}}
+                          animate={{opacity: 1, scale: 1}}
+                          exit={{opacity: 0, scale: 0.9}}
+                          transition={{duration: 0.22}}
+                          className="space-y-0.5"
+                        >
+                          <p className="font-display text-4xl font-bold text-[#F5F7FA] tabular-nums">
+                            18
+                          </p>
+                          <p className="text-xs font-mono-num font-bold text-[#93B4E8]">
+                            {selectedUnit === '' ? t.landing.noUnit : selectedUnit}
+                          </p>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="unitless"
+                          initial={{opacity: 0, scale: 0.9}}
+                          animate={{opacity: 1, scale: 1}}
+                          exit={{opacity: 0, scale: 0.9}}
+                          transition={{duration: 0.22}}
+                          className="space-y-1"
+                        >
+                          <p className="font-display text-5xl font-bold text-[#D9B36C] leading-none">
+                            ∞
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#E3C17B]">
+                            {t.landing.noLimit}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
-              ) : (
-                <p className="text-xs text-muted py-3 text-center">No demo match for &ldquo;{searchDemoQuery}&rdquo;</p>
-              )}
-            </div>
-          </motion.div>
 
-          {/* Card 02: Interactive Unitless / Units Toggle */}
-          <motion.div
-            initial={{opacity: 0, y: 22}}
-            whileInView={{opacity: 1, y: 0}}
-            viewport={{once: true, amount: 0.2}}
-            transition={{duration: 0.55, delay: 0.08, ease: EASE_OUT}}
-            className="lg:col-span-5 bg-surface border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6"
-          >
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted">02. Flexible Inventory</p>
-              <h3 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
-                Track units, or skip them completely.
-              </h3>
-              <p className="text-sm text-muted">
-                Toggle stock tracking per product. Use pcs, kg, L, box—or keep items unitless.
-              </p>
-            </div>
+                {/* Controls */}
+                <div className="space-y-6 flex-1 w-full">
+                  <div className="flex items-center justify-between sm:block sm:space-y-2.5">
+                    <p className="text-xs font-semibold text-[#99ABC8]">{t.landing.stockTracking}</p>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={unitTracked}
+                      onClick={() => setUnitTracked((v) => !v)}
+                      className={`relative w-14 h-8 rounded-full transition-colors cursor-pointer ${
+                        unitTracked ? 'bg-[#2C4E8E]' : 'bg-[#C99A45]'
+                      }`}
+                    >
+                      <motion.span
+                        layout
+                        transition={{type: 'spring', stiffness: 520, damping: 32}}
+                        className={`block w-6 h-6 rounded-full bg-[#F5F7FA] shadow ${
+                          unitTracked ? 'ml-7' : 'ml-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
 
-            <div className="bg-canvas rounded-2xl p-4 border border-line space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-ink">Track stock & units</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={unitDemoTracked}
-                  onClick={() => setUnitDemoTracked((v) => !v)}
-                  className={`relative w-12 h-7 rounded-full transition-colors cursor-pointer ${
-                    unitDemoTracked ? 'bg-emerald-600' : 'bg-slate-300'
-                  }`}
-                >
-                  <motion.span
-                    layout
-                    transition={{type: 'spring', stiffness: 500, damping: 32}}
-                    className={`block w-5 h-5 rounded-full bg-white shadow ${
-                      unitDemoTracked ? 'ml-6' : 'ml-1'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="bg-surface border border-line rounded-xl p-3 flex items-center justify-between">
-                <div className="flex items-center gap-3 min-w-0">
-                  <ProductImage
-                    src="/samples/bottle.jpg"
-                    alt="Frosted Glass Bottle"
-                    className="w-11 h-11 rounded-lg shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink truncate">Frosted Glass Bottle</p>
+                  <div className="space-y-1.5 border-t border-white/10 pt-5">
                     <AnimatePresence mode="wait">
                       <motion.p
-                        key={unitDemoTracked ? 'tracked' : 'unitless'}
+                        key={`${language}-${unitTracked}-${selectedUnit}`}
                         initial={{opacity: 0, y: 4}}
                         animate={{opacity: 1, y: 0}}
                         exit={{opacity: 0, y: -4}}
                         transition={{duration: 0.2}}
-                        className={`text-xs font-medium tabular-nums ${
-                          unitDemoTracked ? 'text-emerald-700' : 'text-muted'
+                        className={`font-display text-lg font-bold tabular-nums ${
+                          unitTracked ? 'text-[#93B4E8]' : 'text-[#E3C17B]'
                         }`}
                       >
-                        {unitDemoTracked ? '18 pcs in stock' : 'Unitless · Always available'}
+                        {unitTracked
+                          ? selectedUnit === ''
+                            ? t.landing.inStockPlain(18)
+                            : t.landing.leftUnit(18, selectedUnit)
+                          : t.landing.unitlessItem}
                       </motion.p>
                     </AnimatePresence>
+                    <p className="text-sm text-[#99ABC8] leading-relaxed">
+                      {unitTracked ? t.landing.trackedDesc : t.landing.unitlessDesc}
+                    </p>
                   </div>
+
+                  {unitTracked && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {['', ...UNIT_PRESETS_BY_LANG[language]].map((u) => {
+                        const active = selectedUnit === u;
+                        return (
+                          <button
+                            key={u || 'none'}
+                            type="button"
+                            onClick={() => setSelectedUnit(u)}
+                            className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              active ? 'text-[#0B1528]' : 'text-[#C2CEE0] hover:text-white'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="landingUnitActive"
+                                transition={{type: 'spring', stiffness: 460, damping: 32}}
+                                className="absolute inset-0 rounded-lg bg-[#D9B36C]"
+                              />
+                            )}
+                            <span className="relative z-10">{u === '' ? t.landing.noUnit : u}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
 
-          {/* Card 03: Offline Phone Storage */}
-          <motion.div
-            id="offline"
-            initial={{opacity: 0, y: 22}}
-            whileInView={{opacity: 1, y: 0}}
-            viewport={{once: true, amount: 0.2}}
-            transition={{duration: 0.55, ease: EASE_OUT}}
-            className="lg:col-span-5 bg-surface border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6"
-          >
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted">03. On-Device Storage</p>
-              <h3 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
-                Saved offline on your phone.
-              </h3>
-              <p className="text-sm text-muted">
-                Photos are compressed automatically and stored in local IndexedDB so you keep working even without signal.
+            {/* Copy Right */}
+            <motion.div
+              initial={{opacity: 0, x: 16}}
+              whileInView={{opacity: 1, x: 0}}
+              viewport={{once: true, amount: 0.25}}
+              transition={{duration: 0.52, delay: 0.08, ease: EASE}}
+              className="lg:col-span-6 lg:order-2 order-1 space-y-5"
+            >
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.1rem] font-bold tracking-[-0.025em] text-[#F5F7FA] leading-[1.15] [text-wrap:balance]">
+                {t.landing.unitsTitle}
+              </h2>
+              <p className="text-base text-[#A9B9D2] leading-relaxed max-w-lg">
+                {t.landing.unitsBody}
               </p>
-            </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
 
-            <div className="bg-canvas rounded-2xl p-4 border border-line space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-ink flex items-center gap-1.5">
-                  <HardDrive className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>IndexedDB Device Vault</span>
-                </span>
-                <span className="text-muted flex items-center gap-1">
-                  <WifiOff className="w-3.5 h-3.5" />
-                  <span>Offline ready</span>
-                </span>
-              </div>
-              <div className="h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                <motion.div
-                  initial={{scaleX: 0}}
-                  whileInView={{scaleX: 0.24}}
-                  viewport={{once: true, amount: 0.5}}
-                  transition={{duration: 0.9, ease: EASE_OUT}}
-                  style={{transformOrigin: 'left'}}
-                  className="h-full w-full bg-emerald-600 rounded-full"
-                />
-              </div>
-              <p className="text-[11px] text-muted">
-                Export or restore a full JSON backup anytime from Settings.
+      {/* BAND 4: Clean White — Interactive Annual Earnings */}
+      <section
+        id="earnings-demo"
+        className="scroll-mt-16 bg-white border-b border-[#DCE2EC]"
+      >
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28 space-y-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-end">
+            <motion.div
+              initial={{opacity: 0, y: 16}}
+              whileInView={{opacity: 1, y: 0}}
+              viewport={{once: true, amount: 0.25}}
+              transition={{duration: 0.52, ease: EASE}}
+              className="lg:col-span-5 space-y-5"
+            >
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.1rem] font-bold tracking-[-0.025em] text-[#0B1528] leading-[1.15] [text-wrap:balance]">
+                {t.landing.earningsTitle}
+              </h2>
+              <p className="text-base text-[#4B5A73] leading-relaxed">
+                {t.landing.earningsBody}
               </p>
-            </div>
-          </motion.div>
 
-          {/* Card 04: Annual Earnings Chart */}
-          <motion.div
-            initial={{opacity: 0, y: 22}}
-            whileInView={{opacity: 1, y: 0}}
-            viewport={{once: true, amount: 0.2}}
-            transition={{duration: 0.55, delay: 0.08, ease: EASE_OUT}}
-            className="lg:col-span-7 bg-surface border border-line rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted">04. Annual Earnings</p>
-                <h3 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
-                  Watch every sale add up across the year.
-                </h3>
+              <div className="pt-5 border-t border-[#DCE2EC] flex items-baseline justify-between gap-4">
+                <div>
+                  <p className="text-xs font-medium text-[#64748B]">{t.landing.sampleYearTotal}</p>
+                  <p className="text-2xl sm:text-3xl font-mono-num font-bold text-[#0B1528] tracking-tight mt-0.5">
+                    {formatMoney(annualTotal, 'UZS')}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-semibold text-[#1B3566]">
+                    {monthlyData[hoveredMonth].month}
+                  </p>
+                  <p className="text-base font-mono-num font-bold text-[#9E7324]">
+                    {formatMoney(monthlyData[hoveredMonth].value, 'UZS')}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-muted tabular-nums whitespace-nowrap">
-                UZS · USD · EUR
-              </p>
-            </div>
+            </motion.div>
 
-            <div className="bg-canvas rounded-2xl p-4 sm:p-5 border border-line">
-              <div className="grid grid-cols-12 items-end gap-1.5 sm:gap-2.5 h-36 sm:h-44">
-                {MONTHLY_BARS.map((bar, idx) => (
-                  <div key={bar.m} className="flex flex-col items-center justify-end h-full gap-1.5">
-                    <motion.div
-                      initial={{scaleY: 0}}
-                      whileInView={{scaleY: 1}}
-                      viewport={{once: true, amount: 0.4}}
-                      transition={{duration: 0.55, delay: idx * 0.04, ease: EASE_OUT}}
-                      style={{height: `${bar.h}%`, transformOrigin: 'bottom'}}
-                      className={`w-full rounded-t-md ${
-                        idx >= 9 ? 'bg-emerald-600' : 'bg-slate-300 hover:bg-emerald-500 transition-colors'
-                      }`}
-                    />
-                    <span className="text-[9px] sm:text-[11px] text-muted">{bar.m}</span>
-                  </div>
+            {/* Open-canvas Bar Chart + Satin Gold Trend Line */}
+            <div className="lg:col-span-7">
+              <div className="relative h-56 sm:h-64 flex items-end justify-between gap-2 sm:gap-3 pt-6 border-b border-[#0B1528]/20">
+                <div className="pointer-events-none absolute inset-x-0 top-6 border-t border-dashed border-[#E3E8F0]" />
+                <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-[#E3E8F0]" />
+
+                <svg
+                  viewBox="0 0 1000 200"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 w-full h-full z-10 overflow-visible"
+                >
+                  <motion.path
+                    d={trendPath}
+                    fill="none"
+                    stroke="#C99A45"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={{pathLength: 0, opacity: 0}}
+                    whileInView={{pathLength: 1, opacity: 0.95}}
+                    viewport={{once: true, amount: 0.2}}
+                    transition={{duration: 1.15, ease: EASE}}
+                  />
+                </svg>
+                {activePoint && (
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      left: `${(activePoint.x / 1000) * 100}%`,
+                      top: `${(activePoint.y / 200) * 100}%`,
+                    }}
+                    transition={{type: 'spring', stiffness: 420, damping: 32}}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#0B1528] ring-2 ring-white shadow-sm z-30"
+                  />
+                )}
+
+                {monthlyData.map((d, idx) => {
+                  const pct = Math.max(12, Math.round((d.value / maxRevenue) * 100));
+                  const isActive = idx === hoveredMonth;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onMouseEnter={() => setHoveredMonth(idx)}
+                      onFocus={() => setHoveredMonth(idx)}
+                      onClick={() => setHoveredMonth(idx)}
+                      className="flex-1 h-full flex flex-col items-center justify-end group cursor-pointer focus:outline-none relative z-20"
+                      aria-label={`${d.month}: ${formatMoney(d.value, 'UZS')}`}
+                    >
+                      <motion.div
+                        initial={{scaleY: 0}}
+                        whileInView={{scaleY: 1}}
+                        viewport={{once: true, amount: 0.15}}
+                        transition={{duration: 0.5, delay: idx * 0.03, ease: EASE}}
+                        style={{height: `${pct}%`, transformOrigin: 'bottom'}}
+                        className={`w-full max-w-[30px] rounded-t-sm transition-colors duration-150 ${
+                          isActive
+                            ? 'bg-[#0B1528]'
+                            : 'bg-[#DCE3F0] group-hover:bg-[#A5B8D8]'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-between gap-2 sm:gap-3 mt-2.5">
+                {monthlyData.map((d, idx) => (
+                  <span
+                    key={idx}
+                    className={`flex-1 text-center text-[10px] sm:text-xs font-mono-num ${
+                      idx === hoveredMonth ? 'font-bold text-[#0B1528]' : 'text-[#64748B]'
+                    }`}
+                  >
+                    {d.month}
+                  </span>
                 ))}
               </div>
             </div>
-          </motion.div>
-        </div>
-      </section>
+          </div>
 
-      {/* Editorial 3-Step Workflow */}
-      <section id="workflow" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="border-t border-line pt-12 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
-          {[
-            {
-              step: '01. Add products',
-              body: 'Snap a photo with your phone camera, type the name and cost, and choose tracked units or leave it unitless.',
-            },
-            {
-              step: '02. Smart checkout',
-              body: 'Search any product name, enter how many the customer is buying, and complete the sale with an instant receipt.',
-            },
-            {
-              step: '03. Track earnings',
-              body: 'Review monthly revenue bars, completed orders, currency totals, and local phone storage inside Settings.',
-            },
-          ].map((item, idx) => (
-            <motion.div
-              key={item.step}
-              initial={{opacity: 0, y: 16}}
-              whileInView={{opacity: 1, y: 0}}
-              viewport={{once: true, amount: 0.4}}
-              transition={{duration: 0.45, delay: idx * 0.08, ease: EASE_OUT}}
-              className="space-y-2"
-            >
-              <h3 className="text-base font-semibold text-ink">{item.step}</h3>
-              <p className="text-sm text-muted leading-relaxed">{item.body}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* Final Conversion Band */}
-      <section id="download" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
-        <motion.div
-          initial={{opacity: 0, y: 24}}
-          whileInView={{opacity: 1, y: 0}}
-          viewport={{once: true, amount: 0.3}}
-          transition={{duration: 0.6, ease: EASE_OUT}}
-          className="relative overflow-hidden bg-ink text-white rounded-3xl px-6 py-12 sm:px-12 sm:py-16 text-center"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 -top-32 -translate-x-1/2 w-[540px] h-[360px] rounded-full bg-emerald-500/20 blur-3xl"
-          />
-
-          <div className="relative max-w-2xl mx-auto space-y-6">
-            <h2
-              className="font-bold tracking-[-0.025em] leading-tight [text-wrap:balance]"
-              style={{fontSize: 'clamp(1.875rem, 4vw, 3rem)'}}
-            >
-              Open Stora right now or install it on your phone.
-            </h2>
-            <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed">
-              Use it directly in your browser with saved local storage, install in one click on Android/Chrome, or package a signed Android APK in minutes.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => onOpenApp('storage')}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.98] text-ink text-sm sm:text-base font-semibold transition-all whitespace-nowrap cursor-pointer"
-              >
-                <span>Open in Site</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => (isInstalled ? onOpenApp('storage') : void handleDownloadClick())}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-ink text-sm sm:text-base font-semibold transition-all whitespace-nowrap cursor-pointer"
-              >
-                <Smartphone className="w-4 h-4" />
-                <span>{downloadButtonLabel}</span>
-              </button>
+          <div className="border-t border-[#DCE2EC] pt-12 grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2.5 text-[#0B1528] font-display text-sm font-bold">
+                <WifiOff className="w-4 h-4 text-[#1B3566] shrink-0" />
+                <span>{t.landing.specOfflineTitle}</span>
+              </div>
+              <p className="text-sm text-[#4B5A73] leading-relaxed">
+                {t.landing.specOfflineBody}
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2.5 text-[#0B1528] font-display text-sm font-bold">
+                <Smartphone className="w-4 h-4 text-[#9E7324] shrink-0" />
+                <span>{t.landing.specMobileTitle}</span>
+              </div>
+              <p className="text-sm text-[#4B5A73] leading-relaxed">
+                {t.landing.specMobileBody}
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2.5 text-[#0B1528] font-display text-sm font-bold">
+                <Download className="w-4 h-4 text-[#3C4673] shrink-0" />
+                <span>{t.landing.specBackupTitle}</span>
+              </div>
+              <p className="text-sm text-[#4B5A73] leading-relaxed">
+                {t.landing.specBackupBody}
+              </p>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-line py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
-          <div className="flex items-center gap-2 font-semibold text-ink">
-            <Package className="w-4 h-4" />
-            <span>Stora</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <a href="#features" className="hover:text-ink transition-colors">
-              Features
-            </a>
-            <a href="#workflow" className="hover:text-ink transition-colors">
-              Workflow
-            </a>
-            <a href="#download" className="hover:text-ink transition-colors">
-              Download
-            </a>
+      {/* BAND 5: Bright Pale Ice-Blue Final Download CTA */}
+      <section
+        id="download"
+        className="scroll-mt-16 bg-[#E8EEF7] text-[#0B1528]"
+      >
+        <div className="max-w-4xl mx-auto px-5 sm:px-8 py-24 sm:py-32 text-center space-y-6">
+          <motion.h2
+            initial={{opacity: 0, y: 16}}
+            whileInView={{opacity: 1, y: 0}}
+            viewport={{once: true, amount: 0.3}}
+            transition={{duration: 0.52, ease: EASE}}
+            className="font-display font-bold tracking-[-0.025em] leading-[1.12] text-[#0B1528] [text-wrap:balance]"
+            style={{fontSize: 'clamp(1.7rem, 3.8vw, 2.9rem)'}}
+          >
+            {t.landing.ctaTitle}
+          </motion.h2>
+          <p className="text-base text-[#43526B] max-w-lg mx-auto leading-relaxed">
+            {t.landing.ctaBody}
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-4">
             <button
               type="button"
               onClick={() => onOpenApp('storage')}
-              className="hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-lg bg-[#0B1528] hover:bg-[#16294B] active:scale-[0.98] text-[#F5F7FA] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
             >
-              Open App
+              <span>{t.landing.useInSite}</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                isInstalled ? onOpenApp('storage') : void handleDownloadClick()
+              }
+              className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-lg bg-[#D9B36C] hover:bg-[#E3C17B] active:scale-[0.98] text-[#0B1528] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{downloadLabel}</span>
             </button>
           </div>
-          <span>Stored locally on your device</span>
+        </div>
+      </section>
+
+      {/* Quiet Midnight Blue Footer */}
+      <footer className="bg-[#0B1528] text-[#8FA2C2] py-8 border-t border-white/[0.08]">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-2 font-display font-bold text-[#F5F7FA]">
+            <Package className="w-4 h-4 text-[#E3C17B]" />
+            <span>Stora</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <a href="#checkout-demo" className="hover:text-[#F5F7FA] transition-colors">
+              {t.landing.navCheckout}
+            </a>
+            <a href="#units-demo" className="hover:text-[#F5F7FA] transition-colors">
+              {t.landing.navUnits}
+            </a>
+            <a href="#earnings-demo" className="hover:text-[#F5F7FA] transition-colors">
+              {t.landing.navEarnings}
+            </a>
+          </div>
+          <span>{t.landing.footerStorage}</span>
         </div>
       </footer>
     </div>

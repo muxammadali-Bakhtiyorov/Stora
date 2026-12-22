@@ -2,10 +2,16 @@ import type {
   AppPreferences,
   CurrencyCode,
   DeviceStorageEstimate,
+  LanguageCode,
   Product,
   SaleRecord,
+  ThemeMode,
 } from '../types';
-import {createSampleProducts} from '../utils/format';
+import {
+  SAMPLE_TSHIRT_PHOTO,
+  SAMPLE_WALLET_PHOTO,
+  createSampleProducts,
+} from '../utils/format';
 
 const DB_NAME = 'stora_device_db';
 const DB_VERSION = 1;
@@ -18,12 +24,22 @@ const DEFAULT_PREFS: AppPreferences = {
   currency: 'UZS',
   viewMode: 'grid',
   defaultTrackStock: true,
+  language: 'en',
+  theme: 'dark',
 };
 
 export interface LoadedStore {
   products: Product[];
   sales: SaleRecord[];
   preferences: AppPreferences;
+}
+
+function isValidLang(value: unknown): value is LanguageCode {
+  return value === 'en' || value === 'ru' || value === 'uz';
+}
+
+function isValidTheme(value: unknown): value is ThemeMode {
+  return value === 'light' || value === 'dark';
 }
 
 function isIndexedDBAvailable(): boolean {
@@ -55,8 +71,7 @@ function openDatabase(): Promise<IDBDatabase> {
 function readAllFromStore<T>(db: IDBDatabase, storeName: string): Promise<T[]> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    const req = store.getAll();
+    const req = tx.objectStore(storeName).getAll();
     req.onsuccess = () => resolve((req.result as T[]) ?? []);
     req.onerror = () => reject(req.error ?? new Error(`Failed reading ${storeName}`));
   });
@@ -93,17 +108,13 @@ function writeSnapshotToIndexedDB(
     if (data.products) {
       const ps = tx.objectStore(STORE_PRODUCTS);
       ps.clear();
-      for (const product of data.products) {
-        ps.put(product);
-      }
+      for (const product of data.products) ps.put(product);
     }
 
     if (data.sales) {
       const ss = tx.objectStore(STORE_SALES);
       ss.clear();
-      for (const sale of data.sales) {
-        ss.put(sale);
-      }
+      for (const sale of data.sales) ss.put(sale);
     }
 
     if (data.preferences) {
@@ -125,6 +136,8 @@ function readLegacyLocalStorage(): LoadedStore | null {
       sales: SaleRecord[];
       currency: CurrencyCode;
       viewMode: 'grid' | 'list';
+      language: LanguageCode;
+      theme: ThemeMode;
     }>;
     const currency: CurrencyCode =
       parsed.currency === 'USD' || parsed.currency === 'EUR' || parsed.currency === 'UZS'
@@ -137,11 +150,48 @@ function readLegacyLocalStorage(): LoadedStore | null {
         currency,
         viewMode: parsed.viewMode === 'list' ? 'list' : 'grid',
         defaultTrackStock: true,
+        language: isValidLang(parsed.language) ? parsed.language : 'en',
+        theme: isValidTheme(parsed.theme) ? parsed.theme : 'dark',
       },
     };
   } catch {
     return null;
   }
+}
+
+/** Upgrades unmodified legacy starter mug/bottle sample entries to the new realistic photos. */
+function migrateLegacySamplePhotos(products: Product[]): {products: Product[]; changed: boolean} {
+  let changed = false;
+  const next = products.map((p) => {
+    if (p.id === 'prod_mug' && p.photo === '/samples/mug.jpg') {
+      changed = true;
+      return {
+        ...p,
+        id: 'prod_tshirt',
+        name: 'Cotton T-Shirt',
+        cost: 145000,
+        stock: 26,
+        trackStock: true,
+        unit: p.unit || 'pcs',
+        photo: SAMPLE_TSHIRT_PHOTO,
+      };
+    }
+    if (p.id === 'prod_bottle' && p.photo === '/samples/bottle.jpg') {
+      changed = true;
+      return {
+        ...p,
+        id: 'prod_wallet',
+        name: 'Leather Wallet',
+        cost: 185000,
+        stock: 0,
+        trackStock: false,
+        unit: '',
+        photo: SAMPLE_WALLET_PHOTO,
+      };
+    }
+    return p;
+  });
+  return {products: next, changed};
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {
@@ -181,9 +231,12 @@ export async function getStorageEstimate(): Promise<DeviceStorageEstimate> {
 export async function loadAllData(): Promise<LoadedStore> {
   if (!isIndexedDBAvailable()) {
     const fallback = readLegacyLocalStorage();
-    if (fallback) return fallback;
+    if (fallback) {
+      const mig = migrateLegacySamplePhotos(fallback.products);
+      return {...fallback, products: mig.products};
+    }
     return {
-      products: createSampleProducts(),
+      products: createSampleProducts('en'),
       sales: [],
       preferences: DEFAULT_PREFS,
     };
@@ -195,33 +248,40 @@ export async function loadAllData(): Promise<LoadedStore> {
   if (!seeded) {
     const legacy = readLegacyLocalStorage();
     const initial: LoadedStore = legacy ?? {
-      products: createSampleProducts(),
+      products: createSampleProducts('en'),
       sales: [],
       preferences: DEFAULT_PREFS,
     };
+    const mig = migrateLegacySamplePhotos(initial.products);
+    const finalStore = {...initial, products: mig.products};
     await writeSnapshotToIndexedDB(db, {
-      products: initial.products,
-      sales: initial.sales,
-      preferences: initial.preferences,
+      products: finalStore.products,
+      sales: finalStore.sales,
+      preferences: finalStore.preferences,
       seeded: true,
     });
     db.close();
     void requestPersistentStorage();
-    return initial;
+    return finalStore;
   }
 
-  const [products, sales, preferences] = await Promise.all([
+  const [rawProducts, sales, preferences] = await Promise.all([
     readAllFromStore<Product>(db, STORE_PRODUCTS),
     readAllFromStore<SaleRecord>(db, STORE_SALES),
     getMeta<AppPreferences>(db, 'preferences'),
   ]);
+
+  const mig = migrateLegacySamplePhotos(rawProducts);
+  if (mig.changed) {
+    await writeSnapshotToIndexedDB(db, {products: mig.products});
+  }
   db.close();
 
-  products.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  mig.products.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   sales.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
   return {
-    products,
+    products: mig.products,
     sales,
     preferences: {
       currency:
@@ -232,6 +292,8 @@ export async function loadAllData(): Promise<LoadedStore> {
           : 'UZS',
       viewMode: preferences?.viewMode === 'list' ? 'list' : 'grid',
       defaultTrackStock: preferences?.defaultTrackStock !== false,
+      language: isValidLang(preferences?.language) ? preferences.language : 'en',
+      theme: isValidTheme(preferences?.theme) ? preferences.theme : 'dark',
     },
   };
 }
@@ -257,6 +319,8 @@ export async function saveAllData(data: {
         sales: nextSales,
         currency: nextPrefs.currency,
         viewMode: nextPrefs.viewMode,
+        language: nextPrefs.language,
+        theme: nextPrefs.theme,
       })
     );
     return;

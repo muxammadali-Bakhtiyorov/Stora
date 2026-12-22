@@ -1,4 +1,6 @@
 export type CurrencyCode = 'UZS' | 'USD' | 'EUR';
+export type LanguageCode = 'en' | 'ru' | 'uz';
+export type ThemeMode = 'light' | 'dark';
 export type ViewMode = 'grid' | 'list';
 export type NavTab = 'storage' | 'checkout' | 'settings';
 export type SortOption = 'newest' | 'name' | 'cost-desc' | 'cost-asc' | 'stock-asc';
@@ -38,6 +40,8 @@ export interface AppPreferences {
   currency: CurrencyCode;
   viewMode: ViewMode;
   defaultTrackStock: boolean;
+  language: LanguageCode;
+  theme: ThemeMode;
 }
 
 export interface DeviceStorageEstimate {

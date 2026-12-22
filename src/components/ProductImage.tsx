@@ -13,7 +13,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({src, alt, className =
   if (!src || failed) {
     return (
       <div
-        className={`bg-slate-100 flex items-center justify-center text-slate-400 ${className}`}
+        className={`bg-slate-100 dark:bg-[#162848] flex items-center justify-center text-slate-400 dark:text-[#6B82AA] ${className}`}
         aria-label={alt}
       >
         <Package className="w-6 h-6" strokeWidth={1.75} />
@@ -27,7 +27,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({src, alt, className =
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`object-cover bg-slate-100 ${className}`}
+      className={`object-cover bg-slate-100 dark:bg-[#162848] ${className}`}
     />
   );
 };

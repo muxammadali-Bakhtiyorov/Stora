@@ -12,9 +12,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type {CurrencyCode, Product, SaleRecord, ToastItem} from '../types';
+import type {CurrencyCode, LanguageCode, Product, SaleRecord, ToastItem} from '../types';
+import type {Translations} from '../i18n/translations';
 import {
-  QUICK_UNITS,
   allowsDecimalUnit,
   compressImageToDataUrl,
   formatMoney,
@@ -22,11 +22,19 @@ import {
   isStockTracked,
 } from '../utils/format';
 
+const UNIT_PRESETS_BY_LANG: Record<LanguageCode, string[]> = {
+  en: ['pcs', 'kg', 'g', 'L', 'box', 'pack', 'm'],
+  ru: ['шт', 'кг', 'г', 'л', 'уп', 'кор', 'м'],
+  uz: ['dona', 'kg', 'g', 'L', 'quti', 'paket', 'm'],
+};
+
 /* ---------- Add / Edit Product Modal (Mobile Bottom Sheet) ---------- */
 interface ProductModalProps {
   open: boolean;
   editingProduct: Product | null;
   defaultTrackStock: boolean;
+  language: LanguageCode;
+  t: Translations;
   onClose: () => void;
   onSave: (payload: {
     id?: string;
@@ -45,6 +53,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   open,
   editingProduct,
   defaultTrackStock,
+  language,
+  t,
   onClose,
   onSave,
   onDelete,
@@ -98,7 +108,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      onNotifyError('Please select a valid image file.');
+      onNotifyError(t.modals.errImageType);
       return;
     }
     setProcessingPhoto(true);
@@ -106,7 +116,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       const dataUrl = await compressImageToDataUrl(file, 640, 0.82);
       setPhoto(dataUrl);
     } catch {
-      onNotifyError('Could not read that image.');
+      onNotifyError(t.modals.errImageRead);
     } finally {
       setProcessingPhoto(false);
     }
@@ -125,11 +135,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       : 0;
 
     if (!trimmedName) {
-      setError('Please enter a product name.');
+      setError(t.modals.errName);
       return;
     }
     if (Number.isNaN(parsedCost) || parsedCost < 0) {
-      setError('Please enter a valid cost.');
+      setError(t.modals.errCost);
       return;
     }
 
@@ -146,7 +156,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -155,18 +165,18 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       >
         {/* Drag handle on mobile */}
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20" />
         </div>
 
         <div className="px-5 sm:px-6 py-3 sm:py-4 border-b border-line flex items-center justify-between shrink-0">
           <h2 className="text-lg font-semibold text-ink">
-            {editingProduct ? 'Edit Product' : 'Add Product'}
+            {editingProduct ? t.modals.editProduct : t.modals.addProduct}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="p-2 -mr-2 text-slate-400 hover:text-ink hover:bg-canvas rounded-lg transition-colors cursor-pointer"
-            aria-label="Close modal"
+            aria-label={t.modals.cancel}
           >
             <X className="w-5 h-5" />
           </button>
@@ -176,30 +186,30 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
             {/* Photo */}
             <div>
-              <label className="block text-sm font-medium text-ink mb-1.5">Product Photo</label>
+              <label className="block text-sm font-medium text-ink mb-1.5">{t.modals.productPhoto}</label>
               <div className="flex items-center gap-3.5">
-                <div className="w-20 h-20 rounded-xl bg-canvas border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+                <div className="w-20 h-20 rounded-xl bg-canvas border border-dashed border-slate-300 dark:border-white/20 flex items-center justify-center overflow-hidden shrink-0">
                   {photo ? (
                     <img
                       src={photo}
-                      alt="Preview"
+                      alt={t.modals.productPhoto}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImagePlus className="w-6 h-6 text-slate-400" />
+                    <ImagePlus className="w-6 h-6 text-slate-400 dark:text-[#6B82AA]" />
                   )}
                 </div>
                 <div className="flex-1 space-y-2">
                   <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-canvas hover:bg-slate-200/70 border border-line text-xs font-medium text-ink cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-canvas hover:bg-slate-200/70 dark:hover:bg-[#192D52] border border-line text-xs font-medium text-ink cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{processingPhoto ? 'Saving...' : 'Gallery'}</span>
+                      <span>{processingPhoto ? t.modals.savingPhoto : t.modals.gallery}</span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleFile} />
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-canvas hover:bg-slate-200/70 border border-line text-xs font-medium text-ink cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-canvas hover:bg-slate-200/70 dark:hover:bg-[#192D52] border border-line text-xs font-medium text-ink cursor-pointer transition-colors">
                       <Camera className="w-3.5 h-3.5" />
-                      <span>Camera</span>
+                      <span>{t.modals.camera}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -212,13 +222,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setPhoto('')}
-                        className="inline-flex items-center px-2.5 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        className="inline-flex items-center px-2.5 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       >
-                        Remove
+                        {t.modals.remove}
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted">Saved offline on this device.</p>
+                  <p className="text-[11px] text-muted">{t.modals.savedOfflineNote}</p>
                 </div>
               </div>
             </div>
@@ -226,7 +236,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             {/* Name */}
             <div>
               <label htmlFor="productNameInput" className="block text-sm font-medium text-ink mb-1.5">
-                Product Name <span className="text-rose-500">*</span>
+                {t.modals.productName} <span className="text-rose-500">*</span>
               </label>
               <input
                 ref={nameRef}
@@ -236,7 +246,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 maxLength={80}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Wireless Headphones"
+                placeholder={t.modals.namePlaceholder}
                 className="w-full px-3.5 py-3 sm:py-2.5 bg-canvas border border-line rounded-xl text-base sm:text-sm text-ink placeholder:text-slate-400 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400 transition-all"
               />
             </div>
@@ -244,7 +254,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             {/* Cost */}
             <div>
               <label htmlFor="productCostInput" className="block text-sm font-medium text-ink mb-1.5">
-                Cost / Price <span className="text-rose-500">*</span>
+                {t.modals.costPrice} <span className="text-rose-500">*</span>
               </label>
               <input
                 id="productCostInput"
@@ -263,11 +273,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink">Track stock & units</p>
+                  <p className="text-sm font-medium text-ink">{t.modals.trackStockUnits}</p>
                   <p className="text-xs text-muted">
-                    {trackStock
-                      ? 'Count remaining quantity after each sale.'
-                      : 'Unitless item — always available at checkout.'}
+                    {trackStock ? t.modals.trackStockOnDesc : t.modals.trackStockOffDesc}
                   </p>
                 </div>
                 <button
@@ -276,7 +284,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   aria-checked={trackStock}
                   onClick={() => setTrackStock((v) => !v)}
                   className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                    trackStock ? 'bg-emerald-600' : 'bg-slate-300'
+                    trackStock ? 'bg-emerald-600 dark:bg-[#C99A45]' : 'bg-slate-300 dark:bg-[#233961]'
                   }`}
                 >
                   <span
@@ -295,7 +303,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         htmlFor="productStockInput"
                         className="block text-xs font-medium text-muted mb-1"
                       >
-                        Quantity in stock
+                        {t.modals.qtyInStock}
                       </label>
                       <input
                         id="productStockInput"
@@ -312,7 +320,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         htmlFor="productUnitInput"
                         className="block text-xs font-medium text-muted mb-1"
                       >
-                        Unit (optional)
+                        {t.modals.unitOptional}
                       </label>
                       <input
                         id="productUnitInput"
@@ -320,7 +328,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         maxLength={12}
                         value={unit}
                         onChange={(e) => setUnit(e.target.value)}
-                        placeholder="e.g. pcs, kg"
+                        placeholder={t.modals.unitPlaceholder}
                         className="w-full px-3 py-2.5 bg-surface border border-line rounded-xl text-base sm:text-sm text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400"
                       />
                     </div>
@@ -331,20 +339,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       onClick={() => setUnit('')}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                         unit === ''
-                          ? 'bg-ink text-white border-ink'
+                          ? 'bg-[#161618] text-white border-[#161618] dark:bg-[#F2F5FA] dark:text-[#0B1528] dark:border-[#F2F5FA]'
                           : 'bg-surface text-muted border-line hover:text-ink'
                       }`}
                     >
-                      No unit
+                      {t.modals.noUnit}
                     </button>
-                    {QUICK_UNITS.map((preset) => (
+                    {UNIT_PRESETS_BY_LANG[language].map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         onClick={() => setUnit(preset)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                           unit === preset
-                            ? 'bg-ink text-white border-ink'
+                            ? 'bg-[#161618] text-white border-[#161618] dark:bg-[#F2F5FA] dark:text-[#0B1528] dark:border-[#F2F5FA]'
                             : 'bg-surface text-muted border-line hover:text-ink'
                         }`}
                       >
@@ -366,7 +374,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 className="w-full py-2.5 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
-                <span>Delete product</span>
+                <span>{t.modals.deleteProduct}</span>
               </button>
             )}
 
@@ -380,14 +388,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               onClick={onClose}
               className="flex-1 sm:flex-none px-4 py-3 sm:py-2.5 rounded-xl text-sm font-medium text-muted hover:text-ink hover:bg-canvas transition-colors cursor-pointer"
             >
-              Cancel
+              {t.modals.cancel}
             </button>
             <button
               type="submit"
               disabled={processingPhoto}
-              className="flex-1 px-5 py-3 sm:py-2.5 rounded-xl bg-ink hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
+              className="flex-1 px-5 py-3 sm:py-2.5 rounded-xl bg-[#161618] hover:bg-slate-800 dark:bg-[#F2F5FA] dark:hover:bg-white dark:text-[#0B1528] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
             >
-              {editingProduct ? 'Save Changes' : 'Save Product'}
+              {editingProduct ? t.modals.saveChanges : t.modals.saveProduct}
             </button>
           </div>
         </form>
@@ -399,11 +407,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 /* ---------- Android APK Packaging Modal ---------- */
 interface AndroidApkModalProps {
   open: boolean;
+  t: Translations;
   onClose: () => void;
   onCopied: () => void;
 }
 
-export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, onClose, onCopied}) => {
+export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, t, onClose, onCopied}) => {
   if (!open) return null;
 
   const appUrl = typeof window !== 'undefined' ? window.location.origin : '';
@@ -418,7 +427,7 @@ export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, onClose, 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -426,18 +435,18 @@ export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, onClose, 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-300" />
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20" />
         </div>
         <div className="px-5 py-3.5 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-base font-semibold text-ink">Get Stora Android APK</h3>
+            <Smartphone className="w-4 h-4 text-emerald-600 dark:text-[#E3C17B]" />
+            <h3 className="text-base font-semibold text-ink">{t.modals.apkTitle}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 -mr-1.5 text-slate-400 hover:text-ink rounded-lg cursor-pointer"
-            aria-label="Close APK instructions"
+            aria-label={t.modals.cancel}
           >
             <X className="w-5 h-5" />
           </button>
@@ -445,15 +454,15 @@ export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, onClose, 
 
         <div className="p-5 space-y-5 overflow-y-auto text-sm">
           <p className="text-muted text-xs leading-relaxed">
-            Stora is already packaged with Android icons, manifest, and offline storage. Turn it into an installable <strong className="text-ink">.apk</strong> using either option below:
+            {t.modals.apkIntro}
           </p>
 
           <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold text-ink">Option 1: PWABuilder (fastest, no coding)</h4>
+            <h4 className="text-sm font-semibold text-ink">{t.modals.apkOpt1Title}</h4>
             <ol className="space-y-1.5 text-xs text-muted list-decimal list-inside leading-relaxed">
-              <li>Publish this app to get your public HTTPS URL.</li>
-              <li>Open <strong className="text-ink">pwabuilder.com</strong> and paste your app URL.</li>
-              <li>Click <strong className="text-ink">Package for stores → Android → Generate</strong> and download your signed <strong className="text-ink">.apk</strong> file.</li>
+              <li>{t.modals.apkOpt1Step1}</li>
+              <li>{t.modals.apkOpt1Step2}</li>
+              <li>{t.modals.apkOpt1Step3}</li>
             </ol>
             {appUrl && (
               <div className="flex flex-col gap-2">
@@ -465,27 +474,25 @@ export const AndroidApkModal: React.FC<AndroidApkModalProps> = ({open, onClose, 
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface border border-line text-xs font-medium text-ink shrink-0 cursor-pointer"
                   >
                     <Copy className="w-3 h-3" />
-                    <span>Copy</span>
+                    <span>{t.modals.copy}</span>
                   </button>
                 </div>
                 <a
                   href={`https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(appUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold text-center transition-colors"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-[#C99A45] dark:hover:bg-[#D9B36C] dark:text-[#0B1528] text-white text-xs font-semibold text-center transition-colors"
                 >
-                  Open PWABuilder with this URL →
+                  {t.modals.openPwaBuilder}
                 </a>
               </div>
             )}
           </div>
 
           <div className="space-y-2 pt-3 border-t border-line">
-            <h4 className="text-sm font-semibold text-ink">Option 2: Capacitor + Android Studio</h4>
-            <p className="text-xs text-muted">
-              A ready <code className="bg-canvas px-1 py-0.5 rounded text-ink">capacitor.config.ts</code> is already included in this project. After exporting the code locally:
-            </p>
-            <div className="relative bg-ink text-slate-100 rounded-xl p-3 text-[11px] font-mono leading-relaxed overflow-x-auto">
+            <h4 className="text-sm font-semibold text-ink">{t.modals.apkOpt2Title}</h4>
+            <p className="text-xs text-muted">{t.modals.apkOpt2Body}</p>
+            <div className="relative bg-[#0B1528] border border-white/10 text-slate-100 rounded-xl p-3 text-[11px] font-mono leading-relaxed overflow-x-auto">
               <pre>{`npm install
 npm run build
 npm i @capacitor/core @capacitor/cli @capacitor/android
@@ -493,9 +500,7 @@ npx cap add android
 npx cap sync android
 npx cap open android`}</pre>
             </div>
-            <p className="text-xs text-muted">
-              In Android Studio, choose <strong className="text-ink">Build → Generate APK</strong>.
-            </p>
+            <p className="text-xs text-muted">{t.modals.apkOpt2Footer}</p>
           </div>
         </div>
 
@@ -503,9 +508,9 @@ npx cap open android`}</pre>
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-3 rounded-xl bg-ink hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#161618] hover:bg-slate-800 dark:bg-[#F2F5FA] dark:hover:bg-white dark:text-[#0B1528] text-white text-sm font-semibold transition-colors cursor-pointer"
           >
-            Done
+            {t.modals.done}
           </button>
         </div>
       </div>
@@ -519,6 +524,7 @@ interface ConfirmModalProps {
   title: string;
   message: string;
   acceptLabel: string;
+  cancelLabel: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -528,6 +534,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   title,
   message,
   acceptLabel,
+  cancelLabel,
   onCancel,
   onConfirm,
 }) => {
@@ -544,7 +551,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
@@ -561,7 +568,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onCancel}
             className="px-4 py-2.5 rounded-xl text-sm font-medium text-muted hover:text-ink hover:bg-canvas transition-colors cursor-pointer"
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -580,10 +587,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 interface ReceiptModalProps {
   sale: SaleRecord | null;
   currency: CurrencyCode;
+  language: LanguageCode;
+  t: Translations;
   onClose: () => void;
 }
 
-export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, onClose}) => {
+export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, language, t, onClose}) => {
   useEffect(() => {
     if (!sale) return;
     const onKey = (e: KeyboardEvent) => {
@@ -595,14 +604,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, onClo
 
   if (!sale) return null;
 
-  const dateLabel = new Date(sale.timestamp).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const dateLabel = new Date(sale.timestamp).toLocaleString(
+    language === 'ru' ? 'ru-RU' : language === 'uz' ? 'uz-UZ' : undefined,
+    {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }
+  );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/45 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/55 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -610,10 +622,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, onClo
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 dark:bg-[#2B261F] dark:text-[#E3C17B] mx-auto flex items-center justify-center">
             <Check className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-semibold text-ink">Sale Completed</h3>
+          <h3 className="text-lg font-semibold text-ink">{t.modals.saleCompleted}</h3>
           <p className="text-xs text-muted">{dateLabel}</p>
         </div>
 
@@ -636,12 +648,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, onClo
         <div className="space-y-1 text-sm">
           {sale.discount > 0 && (
             <div className="flex items-center justify-between text-muted">
-              <span>Discount</span>
+              <span>{t.checkout.discount}</span>
               <span className="tabular-nums">−{formatMoney(sale.discount, currency)}</span>
             </div>
           )}
           <div className="flex items-center justify-between font-bold text-base text-ink pt-1">
-            <span>Total Paid</span>
+            <span>{t.modals.totalPaid}</span>
             <span className="tabular-nums">{formatMoney(sale.total, currency)}</span>
           </div>
         </div>
@@ -649,9 +661,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({sale, currency, onClo
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-3 rounded-xl bg-ink hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer"
+          className="w-full py-3 rounded-xl bg-[#161618] hover:bg-slate-800 dark:bg-[#F2F5FA] dark:hover:bg-white dark:text-[#0B1528] text-white text-sm font-semibold transition-colors cursor-pointer"
         >
-          Done
+          {t.modals.done}
         </button>
       </div>
     </div>
@@ -671,7 +683,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({toasts}) => (
           ? 'bg-rose-600 text-white'
           : toast.type === 'warning'
             ? 'bg-amber-600 text-white'
-            : 'bg-ink text-white';
+            : 'bg-[#161618] dark:bg-[#F2F5FA] dark:text-[#0B1528] text-white';
       const Icon =
         toast.type === 'error'
           ? AlertCircle

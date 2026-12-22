@@ -6,7 +6,7 @@ const config = {
     androidScheme: 'https',
   },
   android: {
-    backgroundColor: '#F7F8FA',
+    backgroundColor: '#0B1528',
     allowMixedContent: false,
   },
 };
