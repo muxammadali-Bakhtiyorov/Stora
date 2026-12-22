@@ -24,6 +24,7 @@ import {
 import type {LanguageCode} from '../types';
 import type {Translations} from '../i18n/translations';
 import {usePWAInstall} from '../hooks/usePWAInstall';
+import {useApkDownload} from '../hooks/useApkDownload';
 import {
   createSampleProducts,
   formatMoney,
@@ -128,6 +129,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenApkModal,
 }) => {
   const {isInstallable, isInstalled, install} = usePWAInstall();
+  const {apkUrl} = useApkDownload();
   const demoProducts = useMemo(() => createSampleProducts(language), [language]);
   const heroDemo = HERO_QUERY_BY_LANG[language];
   const [heroIndex, setHeroIndex] = useState(0);
@@ -237,11 +239,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     onOpenApkModal();
   };
 
-  const downloadLabel = isInstalled
-    ? t.landing.openInstalled
-    : isInstallable
-      ? t.landing.installOneClick
-      : t.landing.downloadApk;
+  const downloadLabel = apkUrl
+    ? t.landing.downloadApk
+    : isInstalled
+      ? t.landing.openInstalled
+      : isInstallable
+        ? t.landing.installOneClick
+        : t.landing.downloadApk;
 
   const defaultUnitLabel = language === 'ru' ? 'шт' : language === 'uz' ? 'dona' : 'pcs';
 
@@ -344,16 +348,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    isInstalled ? onOpenApp('storage') : void handleDownloadClick()
-                  }
-                  className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#E3C17B] hover:text-[#F2D9A2] underline underline-offset-4 decoration-[#C99A45]/50 hover:decoration-[#F2D9A2] transition-colors whitespace-nowrap cursor-pointer py-2"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{downloadLabel}</span>
-                </button>
+                {apkUrl ? (
+                  <a
+                    href={apkUrl}
+                    download="Stora.apk"
+                    className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#E3C17B] hover:text-[#F2D9A2] underline underline-offset-4 decoration-[#C99A45]/50 hover:decoration-[#F2D9A2] transition-colors whitespace-nowrap cursor-pointer py-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>{downloadLabel}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isInstalled ? onOpenApp('storage') : void handleDownloadClick()
+                    }
+                    className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#E3C17B] hover:text-[#F2D9A2] underline underline-offset-4 decoration-[#C99A45]/50 hover:decoration-[#F2D9A2] transition-colors whitespace-nowrap cursor-pointer py-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>{downloadLabel}</span>
+                  </button>
+                )}
               </motion.div>
 
               <p className="text-xs text-[#7D90AF] tracking-wide">
@@ -995,16 +1010,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span>{t.landing.useInSite}</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                isInstalled ? onOpenApp('storage') : void handleDownloadClick()
-              }
-              className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-lg bg-[#D9B36C] hover:bg-[#E3C17B] active:scale-[0.98] text-[#0B1528] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{downloadLabel}</span>
-            </button>
+            {apkUrl ? (
+              <a
+                href={apkUrl}
+                download="Stora.apk"
+                className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-lg bg-[#D9B36C] hover:bg-[#E3C17B] active:scale-[0.98] text-[#0B1528] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{downloadLabel}</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  isInstalled ? onOpenApp('storage') : void handleDownloadClick()
+                }
+                className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-lg bg-[#D9B36C] hover:bg-[#E3C17B] active:scale-[0.98] text-[#0B1528] text-sm sm:text-base font-bold transition-all whitespace-nowrap cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{downloadLabel}</span>
+              </button>
+            )}
           </div>
         </div>
       </section>

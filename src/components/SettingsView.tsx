@@ -28,6 +28,7 @@ import {formatBytes, formatCompactMoney, formatMoney, formatQuantity} from '../u
 import {LanguageSwitcher} from './LanguageSwitcher';
 import {AndroidApkModal} from './Modals';
 import {PWAInstallButton} from './PWAInstallButton';
+import {useApkDownload} from '../hooks/useApkDownload';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -75,6 +76,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onNotifySuccess,
 }) => {
   const [apkModalOpen, setApkModalOpen] = useState(false);
+  const {apkUrl} = useApkDownload();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
   const currentYear = new Date().getFullYear();
@@ -385,17 +387,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="pt-2 border-t border-line space-y-2.5">
               <PWAInstallButton variant="card" t={t} />
-              <button
-                type="button"
-                onClick={() => setApkModalOpen(true)}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line bg-canvas hover:bg-slate-200/60 dark:hover:bg-[#192D52] text-ink text-sm font-medium transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Smartphone className="w-4 h-4 shrink-0 text-emerald-600 dark:text-[#E3C17B]" />
-                  <span>{t.settings.exportApk}</span>
-                </span>
-                <Download className="w-4 h-4 shrink-0 text-muted" />
-              </button>
+              {apkUrl ? (
+                <a
+                  href={apkUrl}
+                  download="Stora.apk"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line bg-canvas hover:bg-slate-200/60 dark:hover:bg-[#192D52] text-ink text-sm font-medium transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Smartphone className="w-4 h-4 shrink-0 text-emerald-600 dark:text-[#E3C17B]" />
+                    <span>{t.landing.downloadApk}</span>
+                  </span>
+                  <Download className="w-4 h-4 shrink-0 text-muted" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setApkModalOpen(true)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line bg-canvas hover:bg-slate-200/60 dark:hover:bg-[#192D52] text-ink text-sm font-medium transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Smartphone className="w-4 h-4 shrink-0 text-emerald-600 dark:text-[#E3C17B]" />
+                    <span>{t.settings.exportApk}</span>
+                  </span>
+                  <Download className="w-4 h-4 shrink-0 text-muted" />
+                </button>
+              )}
             </div>
           </div>
 

@@ -25,11 +25,11 @@ export default defineConfig(() => {
           name: 'Stora — Storage & Checkout',
           short_name: 'Stora',
           description: 'Offline-first installable storage management and smart checkout app stored directly on your device.',
-          theme_color: '#111827',
-          background_color: '#F7F8FA',
+          theme_color: '#0B1528',
+          background_color: '#0B1528',
           display: 'standalone',
           orientation: 'portrait-primary',
-          lang: 'en',
+          lang: 'uz',
           dir: 'ltr',
           categories: ['business', 'productivity', 'shopping'],
           prefer_related_applications: false,
@@ -58,6 +58,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,webp,woff,woff2}'],
+          globIgnores: ['**/*.apk'],
+          navigateFallbackDenylist: [/\.apk$/i],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
