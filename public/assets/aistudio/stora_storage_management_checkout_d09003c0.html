@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stora — Storage Management & Checkout</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: '#FFFFFF',
+            canvas: '#F7F8FA',
+            line: '#E6E9EF',
+            ink: '#111827',
+            muted: '#6B7280',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F7F8FA;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeSlideIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button type="button" id="brandHomeBtn" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+        <div class="w-9 h-9 rounded-xl bg-ink text-white flex items-center justify-center shadow-sm group-hover:bg-slate-800 transition-colors">
+          <i data-lucide="package" class="w-5 h-5"></i>
+        </div>
+        <span class="text-lg font-semibold tracking-tight text-ink hidden sm:inline">Stora</span>
+      </button>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-canvas border border-line rounded-xl p-1 gap-0.5 overflow-x-auto max-w-full" aria-label="Main navigation">
+        <button type="button" data-tab="storage" class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+          <span>Storage</span>
+        </button>
+        <button type="button" data-tab="checkout" class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          <span>Checkout</span>
+          <span id="navCartBadge" class="hidden ml-0.5 min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums">0</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-tab flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Advanced Settings</span>
+          <span class="sm:hidden">Settings</span>
+        </button>
+      </nav>
+
+      <!-- Primary Add Button -->
+      <button type="button" id="openAddProductBtn" class="inline-flex items-center gap-1.5 bg-ink hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-medium px-3 sm:px-4 py-2 rounded-xl shadow-sm transition-all shrink-0">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span class="hidden md:inline">Add Product</span>
+        <span class="md:hidden">Add</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== VIEW 1: STORAGE ==================== -->
+    <section id="view-storage" class="space-y-6 animate-in">
+      <!-- Page Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-ink">Storage</h1>
+          <p class="text-sm text-muted mt-0.5">Manage product names, costs, photos, and stock levels.</p>
+        </div>
+        <button type="button" id="storageQuickCheckoutBtn" class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all self-start sm:self-auto">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          <span>Open Checkout</span>
+        </button>
+      </div>
+
+      <!-- Summary Metrics -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white border border-line rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Products</p>
+            <p id="statTotalProducts" class="text-2xl font-semibold text-ink mt-1 tabular-nums">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i data-lucide="tag" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="bg-white border border-line rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Units in Stock</p>
+            <p id="statTotalUnits" class="text-2xl font-semibold text-ink mt-1 tabular-nums">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="bg-white border border-line rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Inventory Value</p>
+            <p id="statInventoryValue" class="text-2xl font-semibold text-ink mt-1 tabular-nums">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & View Controls -->
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            type="text"
+            id="storageSearchInput"
+            placeholder="Filter products by name..."
+            class="w-full pl-10 pr-9 py-2.5 bg-white border border-line rounded-xl text-sm text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400 transition-all"
+          />
+          <button type="button" id="storageSearchClear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-ink rounded-lg">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 self-end sm:self-auto">
+          <select id="storageSortSelect" class="bg-white border border-line rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/10">
+            <option value="newest">Newest first</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="cost-desc">Cost (high → low)</option>
+            <option value="cost-asc">Cost (low → high)</option>
+            <option value="stock-asc">Low stock first</option>
+          </select>
+          <div class="flex bg-white border border-line rounded-xl p-1">
+            <button type="button" id="viewGridBtn" class="p-1.5 rounded-lg transition-colors" title="Grid view" aria-label="Grid view">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="viewListBtn" class="p-1.5 rounded-lg transition-colors" title="List view" aria-label="List view">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Container -->
+      <div id="storageProductContainer"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: CHECKOUT ==================== -->
+    <section id="view-checkout" class="hidden space-y-6 animate-in">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-ink">Checkout</h1>
+        <p class="text-sm text-muted mt-0.5">Smart search any product by name, see its cost instantly, and enter how many the customer is buying.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Smart Search & Quick Pick -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Smart Search Card -->
+          <div class="bg-white border border-line rounded-2xl p-5 shadow-sm">
+            <label for="checkoutSearchInput" class="block text-xs font-semibold text-muted uppercase tracking-wider mb-2.5">
+              Smart Product Search
+            </label>
+            <div class="relative">
+              <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input
+                type="text"
+                id="checkoutSearchInput"
+                autocomplete="off"
+                placeholder="Type a product name (e.g. mug, bottle, headphones)..."
+                class="w-full pl-12 pr-10 py-3.5 bg-canvas border border-line rounded-xl text-base text-ink placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+              />
+              <button type="button" id="checkoutSearchClear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-ink rounded-lg">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+
+              <!-- Live Smart Search Dropdown Results -->
+              <div id="checkoutSearchResults" class="hidden absolute left-0 right-0 top-[calc(100%+8px)] z-20 bg-white border border-line rounded-2xl shadow-xl overflow-hidden max-h-[380px] overflow-y-auto divide-y divide-line"></div>
+            </div>
+            <p class="text-xs text-muted mt-2.5 flex items-center gap-1.5">
+              <i data-lucide="corner-down-left" class="w-3.5 h-3.5"></i>
+              <span>Use <kbd class="px-1.5 py-0.5 bg-canvas border border-line rounded text-[11px] font-medium">↑</kbd> <kbd class="px-1.5 py-0.5 bg-canvas border border-line rounded text-[11px] font-medium">↓</kbd> and <kbd class="px-1.5 py-0.5 bg-canvas border border-line rounded text-[11px] font-medium">Enter</kbd> to add fast, or click any product below.</span>
+            </p>
+          </div>
+
+          <!-- Quick Pick Grid -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-ink">Available Products</h2>
+              <span id="checkoutAvailableCount" class="text-xs text-muted tabular-nums">0 items</span>
+            </div>
+            <div id="checkoutQuickPickGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Active Order Cart -->
+        <div class="lg:col-span-5 lg:sticky lg:top-24">
+          <div class="bg-white border border-line rounded-2xl shadow-sm overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-line flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="receipt" class="w-4 h-4 text-ink"></i>
+                <h2 class="text-base font-semibold text-ink">Current Order</h2>
+              </div>
+              <button type="button" id="clearCartBtn" class="hidden text-xs font-medium text-rose-600 hover:text-rose-700 transition-colors">
+                Clear all
+              </button>
+            </div>
+
+            <!-- Cart Items List -->
+            <div id="checkoutCartList" class="divide-y divide-line max-h-[380px] overflow-y-auto"></div>
+
+            <!-- Cart Totals & Complete Button -->
+            <div id="checkoutSummaryFooter" class="p-5 bg-canvas/70 border-t border-line space-y-4">
+              <div class="space-y-2 text-sm">
+                <div class="flex items-center justify-between text-muted">
+                  <span>Items</span>
+                  <span id="cartTotalItems" class="tabular-nums font-medium text-ink">0</span>
+                </div>
+                <div class="flex items-center justify-between text-muted">
+                  <span>Subtotal</span>
+                  <span id="cartSubtotal" class="tabular-nums font-medium text-ink">0</span>
+                </div>
+                <div class="flex items-center justify-between text-muted gap-3">
+                  <label for="cartDiscountInput" class="shrink-0">Discount</label>
+                  <div class="relative w-32">
+                    <input
+                      type="number"
+                      id="cartDiscountInput"
+                      min="0"
+                      step="any"
+                      value="0"
+                      class="w-full px-3 py-1 bg-white border border-line rounded-lg text-right text-sm tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+                <div class="pt-3 border-t border-line flex items-center justify-between">
+                  <span class="text-base font-semibold text-ink">Total</span>
+                  <span id="cartGrandTotal" class="text-xl font-bold text-ink tabular-nums">0</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="completeSaleBtn"
+                disabled
+                class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2"
+              >
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Complete Sale</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ADVANCED SETTINGS ==================== -->
+    <section id="view-settings" class="hidden space-y-6 animate-in">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-ink">Advanced Settings</h1>
+          <p class="text-sm text-muted mt-0.5">Track annual earnings, review completed checkouts, and configure preferences.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="earningsYearSelect" class="text-xs font-medium text-muted">Year</label>
+          <select id="earningsYearSelect" class="bg-white border border-line rounded-xl px-3 py-2 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-ink/10"></select>
+        </div>
+      </div>
+
+      <!-- Annual Earnings KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-line rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Annual Earnings</p>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <p id="earningsAnnualTotal" class="text-2xl font-bold text-ink mt-2 tabular-nums">0</p>
+          <p id="earningsYearLabel" class="text-xs text-muted mt-1">Total revenue</p>
+        </div>
+        <div class="bg-white border border-line rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Orders Completed</p>
+            <i data-lucide="shopping-cart" class="w-4 h-4 text-indigo-600"></i>
+          </div>
+          <p id="earningsOrderCount" class="text-2xl font-bold text-ink mt-2 tabular-nums">0</p>
+          <p class="text-xs text-muted mt-1">Successful checkouts</p>
+        </div>
+        <div class="bg-white border border-line rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Units Sold</p>
+            <i data-lucide="package-check" class="w-4 h-4 text-slate-600"></i>
+          </div>
+          <p id="earningsUnitsSold" class="text-2xl font-bold text-ink mt-2 tabular-nums">0</p>
+          <p class="text-xs text-muted mt-1">Across all items</p>
+        </div>
+        <div class="bg-white border border-line rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-muted uppercase tracking-wider">Avg. Order Value</p>
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-600"></i>
+          </div>
+          <p id="earningsAvgOrder" class="text-2xl font-bold text-ink mt-2 tabular-nums">0</p>
+          <p class="text-xs text-muted mt-1">Per checkout</p>
+        </div>
+      </div>
+
+      <!-- Monthly Earnings Chart -->
+      <div class="bg-white border border-line rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-base font-semibold text-ink">Monthly Earnings Breakdown</h2>
+            <p class="text-xs text-muted mt-0.5">Updates automatically every time you complete a sale in Checkout.</p>
+          </div>
+        </div>
+        <div class="relative h-64">
+          <canvas id="annualEarningsChart"></canvas>
+          <div id="chartEmptyOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-white/85 rounded-xl text-center p-4">
+            <div class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-2">
+              <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-medium text-ink">No earnings recorded for this year yet</p>
+            <p class="text-xs text-muted mt-0.5">Complete a sale in Checkout and your monthly revenue chart will appear here.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Sales & Preferences Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Recent Sales History -->
+        <div class="lg:col-span-7 bg-white border border-line rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-line flex items-center justify-between">
+            <h2 class="text-base font-semibold text-ink">Sales History</h2>
+            <span id="salesLogCount" class="text-xs text-muted tabular-nums">0 sales</span>
+          </div>
+          <div id="salesHistoryContainer" class="divide-y divide-line max-h-[360px] overflow-y-auto"></div>
+        </div>
+
+        <!-- Preferences & Data Backup -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white border border-line rounded-2xl p-5 space-y-4">
+            <h2 class="text-base font-semibold text-ink">Preferences</h2>
+            <div>
+              <label for="currencySelect" class="block text-sm font-medium text-ink mb-1.5">Display Currency</label>
+              <select id="currencySelect" class="w-full bg-canvas border border-line rounded-xl px-3.5 py-2.5 text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-ink/10">
+                <option value="UZS">UZS — Uzbek so'm</option>
+                <option value="USD">USD — US Dollar ($)</option>
+                <option value="EUR">EUR — Euro (€)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-white border border-line rounded-2xl p-5 space-y-3">
+            <h2 class="text-base font-semibold text-ink">Data Management</h2>
+            <p class="text-xs text-muted">Everything is saved automatically in your browser. You can export a backup file anytime.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="exportDataBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line bg-white hover:bg-canvas text-sm font-medium text-ink transition-colors">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Export JSON</span>
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-line bg-white hover:bg-canvas text-sm font-medium text-ink transition-colors cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Import JSON</span>
+                <input type="file" id="importDataInput" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+            <div class="pt-3 border-t border-line flex flex-wrap gap-2">
+              <button type="button" id="resetSampleBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Restore sample items</span>
+              </button>
+              <button type="button" id="clearAllDataBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Clear all data</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: ADD / EDIT PRODUCT ==================== -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 modal-backdrop">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-line overflow-hidden animate-in">
+      <div class="px-6 py-4 border-b border-line flex items-center justify-between">
+        <h2 id="productModalTitle" class="text-lg font-semibold text-ink">Add Product</h2>
+        <button type="button" id="closeProductModalBtn" class="p-1.5 text-slate-400 hover:text-ink hover:bg-canvas rounded-lg transition-colors" aria-label="Close modal">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="productForm" class="p-6 space-y-4">
+        <input type="hidden" id="productIdField" />
+
+        <!-- Photo Upload -->
+        <div>
+          <label class="block text-sm font-medium text-ink mb-1.5">Product Photo</label>
+          <div class="flex items-center gap-4">
+            <div id="photoPreviewBox" class="w-20 h-20 rounded-xl bg-canvas border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+              <i data-lucide="image-plus" class="w-6 h-6 text-slate-400"></i>
+            </div>
+            <div class="flex-1 space-y-2">
+              <div class="flex flex-wrap gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas hover:bg-slate-200/70 border border-line text-xs font-medium text-ink cursor-pointer transition-colors">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>Upload photo</span>
+                  <input type="file" id="productPhotoInput" accept="image/*" class="hidden" />
+                </label>
+                <button type="button" id="removePhotoBtn" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors">
+                  Remove
+                </button>
+              </div>
+              <p class="text-[11px] text-muted">JPG, PNG, or WebP. Automatically optimized for fast storage.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Name -->
+        <div>
+          <label for="productNameInput" class="block text-sm font-medium text-ink mb-1.5">Product Name <span class="text-rose-500">*</span></label>
+          <input
+            type="text"
+            id="productNameInput"
+            required
+            maxlength="80"
+            placeholder="e.g. Wireless Headphones"
+            class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400 transition-all"
+          />
+        </div>
+
+        <!-- Cost & Stock -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="productCostInput" class="block text-sm font-medium text-ink mb-1.5">Cost / Price <span class="text-rose-500">*</span></label>
+            <input
+              type="number"
+              id="productCostInput"
+              required
+              min="0"
+              step="any"
+              placeholder="0"
+              class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink tabular-nums placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400 transition-all"
+            />
+          </div>
+          <div>
+            <label for="productStockInput" class="block text-sm font-medium text-ink mb-1.5">Quantity in Stock</label>
+            <input
+              type="number"
+              id="productStockInput"
+              min="0"
+              step="1"
+              value="1"
+              class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-ink/10 focus:border-slate-400 transition-all"
+            />
+          </div>
+        </div>
+
+        <p id="productFormError" class="hidden text-xs text-rose-600 font-medium"></p>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="cancelProductModalBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-muted hover:text-ink hover:bg-canvas transition-colors">
+            Cancel
+          </button>
+          <button type="submit" id="saveProductBtn" class="px-5 py-2.5 rounded-xl bg-ink hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition-all">
+            Save Product
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMATION ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 modal-backdrop">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-line p-6 space-y-4 animate-in">
+      <div class="space-y-1.5">
+        <h3 id="confirmTitle" class="text-base font-semibold text-ink">Confirm action</h3>
+        <p id="confirmMessage" class="text-sm text-muted">Are you sure?</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-muted hover:text-ink hover:bg-canvas transition-colors">
+          Cancel
+        </button>
+        <button type="button" id="confirmAcceptBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SALE RECEIPT ==================== -->
+  <div id="receiptModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 modal-backdrop">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-line p-6 space-y-5 animate-in">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
+          <i data-lucide="check" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-lg font-semibold text-ink">Sale Completed</h3>
+        <p id="receiptTimestamp" class="text-xs text-muted"></p>
+      </div>
+      <div id="receiptItems" class="border-y border-line py-3 space-y-2 text-sm max-h-48 overflow-y-auto"></div>
+      <div class="space-y-1 text-sm">
+        <div id="receiptDiscountRow" class="hidden flex items-center justify-between text-muted">
+          <span>Discount</span>
+          <span id="receiptDiscountVal" class="tabular-nums"></span>
+        </div>
+        <div class="flex items-center justify-between font-bold text-base text-ink pt-1">
+          <span>Total Paid</span>
+          <span id="receiptTotalVal" class="tabular-nums"></span>
+        </div>
+      </div>
+      <button type="button" id="closeReceiptBtn" class="w-full py-2.5 rounded-xl bg-ink hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'stora_inventory_app_v1';
+      const CURRENT_YEAR = new Date().getFullYear();
+
+      const SAMPLE_PRODUCTS = [
+        {
+          id: 'prod_headphones',
+          name: 'Wireless Headphones',
+          cost: 420000,
+          stock: 14,
+          photo: 'data:image/jpeg;base64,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',
+          createdAt: Date.now() - 400000
+        },
+        {
+          id: 'prod_mug',
+          name: 'Ceramic Coffee Mug',
+          cost: 65000,
+          stock: 32,
+          photo: 'data:image/jpeg;base64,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',
+          createdAt: Date.now() - 300000
+        },
+        {
+          id: 'prod_bottle',
+          name: 'Frosted Glass Bottle',
+          cost: 95000,
+          stock: 18,
+          photo: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAHgAeADASIAAhEBAxEB/8QAGwABAQEBAQEBAQAAAAAAAAAAAQACBAMFBgf/xAA9EAEAAQMCBAQCBggGAgMAAAAAAQIDEQQhBRIxQRNRYXEGgRQiIzKR0QcVM0KhscHwFiRSYpLhQ4I0RKL/xAAZAQEBAQEBAQAAAAAAAAAAAAAAAQMEAgX/xAAjEQEBAAIBBAIDAQEAAAAAAAAAAQIRAwQSITEiQRMzUSMU/9oADAMBAAIRAxEAPwD+ypQgSSApICkgSSBBIEkuwJJAEpAELqpBJAFkEAElIIJAJSQMogECpAA5AAEAmZIkAkAQlAEEAUggBISACTIASJMiQAInoAlkgBLMtSzIP0cJIDCSBJYIAoAjCQKQQCSQApAEQCBxlAAZABESAlJABJAKUkASwgAkgBIMrAAGQAkS0JBmRLUwAZREgJZaEgJBAANMyAEkABJwgZDUwyDIakAzkSZZB+jzEJYQFJAUkCSQJJAkkCSQBJAkkCCkAgUAE9CgZUlAMAgBKOBIISRIBScCQAIwARADCkyzICdkQAlmWmZ6gsCVKBlEZASzLUgGQ1IwAkGQAEkAMMy1Ms9QZmGZblmdwfoiCCWUgRBBJIEggKBBBIFhEAgkCSAIFYAIgAlKAI4ADqjgAFKQBGYEgJGDIAKSJBmUcDAAS1hkBIkiYBkNYEwAkSZgYABqRICWZy1LM7gJ6AyAEiTLMyAUpAJZmMNSzIP0KSAoEEQgIyiAKQIIgkEgZGUsKApAgZABHAQSSUEpSAQMiQWRgiQSdNrRzNuL1+5TYtf6q+/ycmp4pwnTTNMXaq6o2+tVEb+X4M8uTHH2944ZZejIcf6+0Ff3Y/CuJ/v82qOKaS7XyU1zTVnERV594+TzObC/a3iyn06pEqiqm5TzUzEwZazyzZRkKDCUoBLMtSAZEw0AZBkYABrAkGRJkAJEwRICYEnLMgJBkSAkGRKAEwRKj9AlhAkkCKQIggkMoEUgQMIAUgHQEAkkCSAIFAEliZnERmUBlPOq9TTOJirPsPpFM9MvH5cP69/jy/j0dfD7NuPE1V+I8KzvjzlweL5R/F68Z1E0/CeoosUzXqKoq+zpjM1f3DLk5sZjdVphw25TcflOLcY4n8X8V1Gk4XXFrS6fa/qJqxRb9M+e/SMvmRY+HNFXNu7eva6/HWqqZpiZ9o37+fZ66inV8P0eg+H9HF6iiujxdZqotziqureqfWrfHyff4fp+H8NsxRpNFdicb1zbmaqp85lyYXuvt15Ttnp+Uu2uFVV81q1f0s9sVTGPx/vd76e5e0kYmv6VZ6TE0/Wpj+4l+vnW2r1PJd0t2unyqt5j+L5HEdNw61EXbNNWlqpnPLXTHJ/10XLCTzLtMct+LNPTTVeNp/H0d6fEiJiIiekxEzjE/wAsOzQ8W8evwNTEW7+8R5V79n5C1xL6PqvG0lyK8TFNy1E9fScR1759X6OnS08S09Gps1c1q7EVRViInMZ2nbaYlpx8lnmemfJxy+K+6JfP4dr64uTo9ZOL1O1Nc7eJH57PoS7ccplNxx5Sy6oSlPSAESAkESDMjLQkBM4BmBMAzIakAJhmZalmQE7s9GlMAwJlqWQAkqQDMtCegPvpHAArBBJJBJLGVFhYKAIoAtygGEQCBQANABhFdEApSAOrQxEeJVjfaHK6tH9258nN1d/yrbp/2R3Wbdiqr7S3zbNX7egpo5p03bs87U4mOv8AcC9ViJiekUx1fL48vi+hlPL5Or1WgjMU6eqnbOeZ+f1vGKNPMxTFePLL6OvozdmqnpNOY/CH5fXTzTP9XLyZ211ceM08dd8VckTNFuJ2zGYfn9X8b63OKZmnrG0vPiOcx1+7L89qPvzntn+b1x47esvD7M/EGt1Uzzam9E+lWHLfrvXK4mrUXqu+JqcWmzzTOertjE1Z7YmHRcZIxltdNrhWp1Wm13FNHVVN7h9FuuujrF23M1c0Y84xEx83674D49b1NdWkzE2r9PPTTONqo6x+H8h+jemm5VxWK6Ymmqm3TMT3j6z8Tp67vwv8X39BFUxRpdRzWs96Osf/AJl28fxxxzcXLe7LLF/VuJ6OLs9N43orjrH/AHHV78K4hOoidPeqj6RRH/OPP83Xy0am1TPWiuImJ/q+ZrtHVZuU6m3VyXbc5ifP+Pvl0eeO7npz775q+315gOfQa+jX2eenEV07V0+U/k6XRLLNxjZrwyJaEqjOBLQkGZgNTAxlASGsDAMyJalmQZDQUZEtMyDMiWhMAzMAgBI7NCUH30QoUlgFCwiCSSCSWFEiASSkEO5wgCSBA4QBEIIHCBl06Sfq1/Jzy99LtFfyc3Wfqrfp/wBkdtnerLOrqimPk1p+61UxinbfzfJwnxfRy9vzuvxTdmOuKcPyvEo+vOJ6ZfpeIRNNyuZnON35riNXLMx12mXLnfLq454fleJzNFE5zMxS/O6yPtZmO+3836HjP3KpjbMPz2oq5rmG3HDN7aWjNWenZ2VxFERHo5NJ92rfv/V03ulHeYiYbVjH7P8ARnMz+sp85t/1fB/ShoJ03xNouIU04o1FrlrnG01Uz+Uw/Q/oxonwddOOvJ/V6/pS4f8ASOBWdVEfW016Jz6VbT/R9Hjx3wx8/kuuav0Hw5qY1nA9HdiczFuKJ942dt+34tE05xONpfl/0c6+NVwe5Y5szar5vlMf9P1mHThrLCbc2fxyun5+9ZvcO1E6uzERicVUf6o/n1l9vT37eqs03rU5pqj8PRq7Zpu04l8TT3auE8T+jVzjT6ifq+VNX97M8f8AO9t9PeXzndPb7kjBToYgSZAAET1BBCUBLLU7BRkNMgJEmRICWWpAMyJakSDInoRIP0CwUCSWAWFgwQAJhAYWCsKIHCwASIDoCsABhqQAR6IBIwSAwCkAqaqqN6Zwped29Rajecz5QmUlmqstl3Hz+IfEHE+EVV1U2bF+1EZzMTE0x6s2vjWNTpabl7Q6qnmj71rT110++YfL45TVq9RMfSqbdFVPLMTTmMPt/DOp0fC9JTp5zdinaJiqNoc//Px+tNfz5/18zV8b0WojM13ree9Wnrh8XXarQ3a//mTTtjexX+T+gazXaPU0TTTTXRPadtv4vk3NPNdWYux+DPLouK/TSdZyT7fgb/CtFrNp4ny+2nrlyVfBOju1c1PFb9W/7uirn+r+jRYuUTtd/g9qK6qI3rifmuPScc+i9XyX7fzi38H6XRUV1TqtbXE7znTckfxl9fhHwboeIzFd2u/NuOv1ojP8H6LiNVq/Zrt3K6IiqMdXJwaudJdx41NyjpERD3ODjn08XqOS/b6/DOD6Hg1mqzorPh01b1TMzM1e8y5/iTQRxLgms0uM89uZiOu8b/0fRov0Xfuzv5GaebZt2zWoy7rvdfzP9HGpnR8Xq0dcY8eiY/8AaN4/q/pkxh/N+McOu8B4zOosU45LviUTj5x+T+g6PW2uIaS1qrFXNRcpiqPTzhnwX3jWnNPWUez5PxBo4v6PxIjeicxMdYmP72931oeWvoirh2oj/bL1zTeO3niusnlw/U/TNDYv966Yz793vL4/wrcmvhlVM/uXaofZaYXeMrzlNWxlEK8iWZakSoBsQDMiWpZkBIk4QMiWmZiEGZ9hMNBRkS1IlAMz0bkSo+8igSSBJIClBQCRUCKQCIwCBwgCWEARSgRwACTF254VE1d+3ug89Rf5I5afvd58nz7nNXM9XriblXnMvpaPh03MTjLz7H5+5wmrUTndU8IrtxvTE/J+1tcMppp6MXuHU46L2j8d+rqo6VV0+1UqdHfjpqLv/J96/puSZjDlqoiJTtXb41ej1M//AGLv/J41cOu1feuXaveqX3OSBNEJo2+BPC5bs6SqxOYzL7NVp51WPQ0OGi7XRU+rpNVF2nlqn63b1cVyxjd5UzNurMbTCo9PiLhVPE9JOKYm5TGOnWH574f1mo4Ffr092mqvSXKszEbzRPnHpu/Z2bnjW4qjr393NqeGWr0zXRiiufTaWWfHd92LbDOa7cvTps37Oooi5ZuUV0z3iXLx7VUaPhlyaqoiquMRDnrtarSxixpKap7TFUYh408K1PENRTf4nXTNNH3bVPSff8kyueXx0smOPnb1+HNHVpOF0RXGKrkzcmPfp/DD6eDEREY8lLfGammNu7tmRJkPSCQVKDIyeokBIMgBLMtCQDMnCwAkETCg+TMw0JACSJB98lSAWFgoCIOEQCPdAFgoAjjuugBLBwAWCgZWCgGEQARkRADDi19zExTno7nyddVm5PulHTw+34lcZfq9Fp6aaI2h+b4REc0TL9PYuRFMLB1ckRDwvxGGpverj1epxT13UfO11Uc0vmXN5dOpvc0y46qt0VLqMqJRGopy1FEKjd68oOa5aiY6PnX6OSqX164cOqt5jKaDw6reafN2S+do5xdp930pWDIw0MKASewATAmGgDMiWhIMjBkAJGCgZllqYADGww0JUZZlqVMAyCAEiSJB+hGCgGCkCSyYAI4XRBJBQ5BSAWDOwBJIEkgEpIEMESA7vj6v9p832XxtZ9+fdKO/h1fJiX2repxHV+f0c7Q+lRVOI3WD6FWq26uLU3+buzVXOHNdqmVHlcnMvOWqmJQRiBlqmAetqnMumKdnjajDojoDxrpw49TT9WXdc6OLUdJBx6an7X5vp4cOmpxXE+ruICRJkSAUkAyJMgBIkzusKMyJalmZQAMpQM4amAgMMy1IUZwJaZlASJOBhQAiegP0CWdkgkjAJJKJJAkkC3SQJQkARQJloIBEAFkoFh8XWffn3fa6y+Lq/vz7pR0aTpD6Nvo+bpOkPpUdIUVTxuQ96ujwuA8KmJbqZkA3Sy3TAPe09+zwtveOgPO4478ZdlxyXYQeenoxU6Xlp43esbqCVgyM4ASJKBmRj3PcABJwJUEsy2zgBgS1gSDMhoAzMCWpgY2QZ6CTIUEsy1gYkBMMy0J3B99dlkIEhAeiyPmlCgQSSyCSQJIIFDKUI+SysgpCQJJbIJ8TVT9er3l9p8TVftKveUHTo5zEPp242fM0fSH07c7LA1Oe46KnhWDwqYl6VMSA7t0sQ3SD3tvZ40PbsDFbluumvdzXQOnjdtnTNdgXYETIAT1MgED2ZlRSJMgAD3ACRJADqD8xOAEiVKAYyMJAGZakAMCTgT3B93KyFkChlZBpBIFBSBQyQSGykChlKEdllIJCUCIysqJJILu+LqY+0q95fafH1X7Sr3kHro52h9O30fM0kPpW+gN1PCt7VdHjWo8amJbqYlAQ3Sy1SD3oeuXjQ9QZrc13o6K3NdBrTNQzp+7YIJdAAMsyC6Be6kFIQlQSCIgFMiT0HUAJInHkAznYSRPuAkSegncGZDQkBIIkH21kZQEsmAOVuMoDlZCA5OWcpBpDKUKGVnYFKGfRZQOVlDKhzgZ3ErIFBINYfI1MfaVe8vqvmaje5V7yUb00PoUbQ4dPth3UdAbno8K3tLyrB5VQ85elTEgGqWWoB60vWHlQ9YBmtzXXTW5boN6eerTGn7txIKNlKz2GQWWZ2MiYAJSgTJCg6JDIKQpmQAmUlKAZI7gFKUqCfcSZ3ZkEJSkH2SEBQQHKkFAhLIHOAkoUEByggK2CA5CQJJAsqRlZkE+de/aV+8vpRD516PtKveUHpp46O2jo4tPDto6ED2edb1mNnlWDyqYaqZkA1Sy1APSl6x0eVL1gGa3NedVXRy3ga03RtjTdG56EGURkECJ6qBSshBAiVBOWZ2IBAyAAI79QHYYlrqAZkdDMgBkGUAZlqQD7CESsgUkBSyAKBAoZWQKBBJIEhlIFIKFCUCUpTugcvnXf2tXvLvcFz9rV7yD1sdXbR0cdh2U9AMvOt6T0edQPGphupiQBgGEHrQ9oeND2hRmpy3nVU5bwNafp8m+rzsd25ggthPsplZUTMmQglt5LqMYBSEFAlIQQMhQSNslAzIMxAwAmAZQCROxlkFMsy1kSD6xZOQOVkIDlZSAx0SQJJAjEggQgBygQPYBAV1CBLKkAXDc/aV+8u6HDXH2lXvKUetl2U9HJajd2UxsQUvOt6TDzqUeVTEt1MSgz7GmFgxAr0oerzoenYRmqXLdl01OW6DVid3pMuezV9aHROSAkQZgYUQIBSDLIIHELACROxwzMAgQCBAMzC7mYEgJ2GVgSAkFAJEmRIPqlLALKWDgEkgSyjhBZWVhKIggkkARQJdkgQ6KZQJKCgHJVGblXvLrc0x9er3Bu1G7qpc9uN3TR0BS863rLyqgHlV1YelUMYQZahYMA3S2zS0oxW5bzqqc17ug8bM/aR7uzLjsx9pHu7JWAEmUDMhrAwoAQCEkYAI4WPUGZDWBgGVhrCxgGMCYx1bmBgGJwzL0mIE0gxMBvDMwDMiYaAPrYWG8LAMYWG8LGAYwsN4XL6Azg4awsAxhYbmBgBhYawsAwmsHAMLDfKsAxhNcqwDOFhrCwgzhNYGFA5v8AyVx6urDjift7keqDooh709HjQ9qegGejzqeksVQDyliW5AMmIWGogGqWhEGUHnW5r3d01ua7IrzsR9ePd14ctj9pHu7MKjGFhocqjOBhvCwDGPITDeBjYGMLG7eFgGMDDcwsYB5zCw3jIwDIlqRgGZGGhMAzMCWgDMyJhpmQZmBMNSzIPt4XK3hYBjCw3hYBnCw1hYBnCmG8DAMYPK1g4BgYbxCwDGFhvCwDGFMNjAM4WGsKYgGcLDSxkGMLDXKsIM4fOmeXV3Pd9Pq+XdjGrrn1B2US9qXja3h70gWKm2KoB5zDOG5GAZwYg4UQg1CkwpUeVbkvTs663HqJxEoDTb3I93fhwaPe5T7vozGVgxhY9G+VYUeeFMN4HKDOFytY3GAZwmhIM4ByJnACRKmWZkFPqJ9lMiZ9QEiVMszIGWJlTImoDkZUzszMiGZZUyBX6HCw0sAzjBwfkcAzhY9DMLAM4WGsLAM4WDhYAYWDg4BlYOBjG4LAOFgBhYOBj3ALDWFj0QZUw1gYyozh8y/H+ar931cPnX6f8xV7oPa12dFLxtvaALEw9MMyDzmGcNyAZiGohRBgDgVNxDNUIPC50cOpnZ3XHBquih0O92n3fV5XyuH/ALWj3fWyQZwsGZhnKg91PsJkTUBmdmZlmavVmagamWeaRzMzV5A1NUszLM1MVVA3MszUxzDmgG5qZmr3Ymv1ZmsG5qnzHNPm85q9RzeoPSZ82eZiahNQN8wyzn0WdgayplnKB+owsNboGcLBIM4WGsLAM4GG1gGMKIxu1K6dgZwseh2WAGFhqIADAa2ADCwV8kBhfgUAwpgnHoozj0fPvx9vV7vpY9HBej7ev3SjVt7RDyoe1IHDMtzGzFQPOWZNUwxNcQDTUS8fEg03IlB0RIr3himpVV4B43HDqY2dlyrLkv7wC0H7Sn3fTmt8vSTy1xPk65vwsHvNTM1Oeb8R3Ym/HmDpmuGJrc1Wo9XnOo/uQdU3GZuOWb/szN/1Njqm5EMzccs3/Vib3qbHVNyPNmbjlm8z4qbHVN3DM3fVzeIOfJsdE3BzvGKjldj15lzPLmPN7A3lZYzEnmBvKyxk5BpZGe6yo/XYWCgA+Rx6IEDj2WfUBhFYABqRj2BknC+QBZQALBwcAEkCSQFJAsPn3p/zFfu+hPR8vV3PD11VM/vREwlHRQ9YqiHHN6KIy86tT5yg7qr1MOe5qPJy1ajPd4V3vUHTXqZztLyqvzPdzTcEVepsdEXJnu9Lc1TPVzU4dNnESbHZbqriPM11bb0m1MYar3gHBdnEvGucw7LsU/NyXJiIB4VV+Fbrq8ocv6wjzdOpp/ydyqek7PlRaplCOudbnuz9Mie7w8GMMzZwK6PpXqJ1Pq5uTHdiYwDrnUxPdmdQ5N56LlqB1+PnuPGc8W6m4t1eoPXxMmK59HnFMmIqUenOYqYimWoifIG4k5hjE+RifQG4kxLMERrKzIiDhQxJz6stQBykfkD9j2UpY7qDC6FAJURv+S6oFIyVgBhYIyCBEgMLDWMABhFAEcLHqDJOFgAvwON0CcXFNBXqbMXbO9232/1R5O2FzTHRB+Wo4lan7K/NVuqNt4enJNze3XTcj/bL6nEuB6biOao+zuz37S+BqPh/X6KZqt01V0/6qN0Ty6Zprj70TDFUVPnfTtZp55aq649Kv+2o4pemPrRTPyDbrqirykRNXq5/1hVPamF9Lrq70oOuiZ7uq1Vh8yL9yeldP4N0zer/APLj2pB9u3qKaY3mBc19umPvPlU6aat679z8YgzTw6xveuUzP+6vJs297vEKapxTPNPlG7ziL1X1q45I/wB35PC5x7R2I5dPRmfSMPm6jiWp1czy0VYntECea+jqtZTXiiKs0x1me7g8WIqnE7OenS6u71jliXXZ4ZX3iZHqKnURhqKqq56Om3w6Y7PenQzEdF0u3BFqZ6tfRn0adHhuNNEGkfMjTejUab0fTjTRG8wfAjyNLt86NPjsfA9H0PAheDHkD5/gGLHo+h4MeS8LfYNuCLM+Smy7vDjyXhxPZUcPg+h8F2eH6LwvQHH4U+R8OXX4a8I0OTwlFt1eGvD9Acvhrkdfhjwwc/KuR78imhR+oSQBL5oB81lSt/IEkgUhTGSABWMAEVIBdSgXmkMgVkLHoBXQLOwELKyBwYzHSZCyDN2zbuxi7bouR/upiXDe4Dwy9matJbpnzozT/J9DKyg+NV8KcPq+7N+37XPzeVXwlp/3dZqY+cT/AEfdkZwaHwf8JUR019/8IU/CdPfXaif/AGw+7zDMmh8P/CNifvX79fvWafhPR0fuZ95fcz6qavU0PkU8A01v7tqmPk9I4Vbp6UR+D6WfUZNDg/V9EfutRoqY7OzJyDjnSxHZfRojs7Nhso4/o/opsezrxGBMUoOTwYXgurlhTSo5PBE2vR1TTHuOWAcs2l4TqmlnlQc3hibbomkcvoo55owuR7zT7CaQeE0eQ5PR78vkJoB4ci5HtyrlB4zSOR7TSOUHjNA5HtyrlB9ycJIEMHIAHC6IAvkfxQBFdgGPVYgjALA/ErPsARyMoJL5pQYRyJ3BSPmsLoBCWcgchL+AJCUAmQQgvxGVvCUWZGVMqZBZUjdT8gRyysgcrOO4HQGvmM4WQByMx6j0WQKyBt5AZwzKyvxALEYUiQCmCyC+SwhkANmuo+QDAmD2QCRMGejMzsD7XsoK6AF6JfgCwsY7JfgCQlAcL8BIygR32SUS2S/AEOiWQSWUAQzKgD80M4QKVK9ACSzgZ3A9gsj5gUpGUBjbosD5rOyikLuQHqNjIzIKYS9x7Al1QzHqBEypGwL5BZgTIHKzv2Zzv1SDWzMln1UMyMrOO4BLCEyBE+wyMgeqGVIBKRPQEJnZZ7AH3B0SBAgElhYBLKQBbrG5AI4ALC7JY9QQWECEkACkAUqfQAegzK9V/EApSAHCCCkTHqpyMeaixlTOUgQWRkCFIxkD1GJSAbrdIB2U7KQCkZ9DIAfJbkApmRMehmYZyC2QlAkgBGZ8hsJAz6CZiFOQC7BAFMZEylIP/9k=',
+          createdAt: Date.now() - 200000
+        },
+        {
+          id: 'prod_notebook',
+          name: 'Linen Hardcover Notebook',
+          cost: 55000,
+          stock: 4,
+          photo: 'data:image/jpeg;base64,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',
+          createdAt: Date.now() - 100000
+        }
+      ];
+
+      // App State
+      let state = {
+        activeTab: 'storage',
+        viewMode: 'grid', // 'grid' | 'list'
+        currency: 'UZS',
+        products: [],
+        sales: [],
+        cart: {}, // { [productId]: qty }
+        discount: 0,
+        selectedYear: CURRENT_YEAR,
+        modalPhotoData: '',
+        searchActiveIndex: -1,
+        currentSearchMatches: []
+      };
+
+      let earningsChartInstance = null;
+      let confirmCallback = null;
+
+      // ---------- Persistence ----------
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state.products = Array.isArray(parsed.products) ? parsed.products : cloneSamples();
+            state.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
+            state.currency = ['UZS', 'USD', 'EUR'].includes(parsed.currency) ? parsed.currency : 'UZS';
+            state.viewMode = parsed.viewMode === 'list' ? 'list' : 'grid';
+            return;
+          }
+        } catch (err) {
+          console.warn('Could not read localStorage:', err);
+        }
+        state.products = cloneSamples();
+        state.sales = [];
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            products: state.products,
+            sales: state.sales,
+            currency: state.currency,
+            viewMode: state.viewMode
+          }));
+        } catch (err) {
+          console.warn('Could not save localStorage:', err);
+          showToast('Storage limit reached. Try smaller product photos.', 'error');
+        }
+      }
+
+      function cloneSamples() {
+        return SAMPLE_PRODUCTS.map(p => ({ ...p }));
+      }
+
+      // ---------- Formatting & Helpers ----------
+      function formatMoney(amount) {
+        const num = Number(amount) || 0;
+        if (state.currency === 'UZS') {
+          return Math.round(num).toLocaleString('en-US') + " so'm";
+        }
+        if (state.currency === 'EUR') {
+          return '€' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function highlightMatch(text, query) {
+        const safeText = escapeHtml(text);
+        if (!query.trim()) return safeText;
+        const escapedQuery = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp('(' + escapedQuery + ')', 'ig');
+        return safeText.replace(regex, '<mark class="bg-emerald-100 text-emerald-900 rounded px-0.5 font-semibold">$1</mark>');
+      }
+
+      function smartSearchProducts(query) {
+        const q = query.trim().toLowerCase();
+        if (!q) return [];
+        const tokens = q.split(/\s+/).filter(Boolean);
+        return state.products
+          .map(product => {
+            const name = product.name.toLowerCase();
+            let score = 0;
+            if (name === q) score += 100;
+            else if (name.startsWith(q)) score += 60;
+            else if (name.includes(q)) score += 40;
+            const allTokensMatch = tokens.every(t => name.includes(t));
+            if (allTokensMatch) score += 25;
+            else {
+              // Lightweight fuzzy subsequence check
+              let qi = 0;
+              for (let i = 0; i < name.length && qi < q.length; i++) {
+                if (name[i] === q[qi]) qi++;
+              }
+              if (qi === q.length) score += 10;
+            }
+            return { product, score };
+          })
+          .filter(item => item.score > 0)
+          .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name))
+          .map(item => item.product);
+      }
+
+      function productImageMarkup(product, sizeClasses) {
+        if (product.photo) {
+          return `<img src="${escapeHtml(product.photo)}" alt="${escapeHtml(product.name)}" class="${sizeClasses} object-cover bg-slate-100" />`;
+        }
+        return `<div class="${sizeClasses} bg-slate-100 flex items-center justify-center text-slate-400">
+          <i data-lucide="package" class="w-6 h-6"></i>
+        </div>`;
+      }
+
+      function stockBadgeMarkup(stock) {
+        const s = Number(stock) || 0;
+        if (s <= 0) {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200/70">Out of stock</span>`;
+        }
+        if (s <= 5) {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70">${s} left</span>`;
+        }
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">${s} in stock</span>`;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colorClasses = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'warning'
+            ? 'bg-amber-600 text-white'
+            : 'bg-ink text-white';
+        const iconName = type === 'error' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'check-circle-2';
+        toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-in ${colorClasses}`;
+        toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        lucide.createIcons({ root: toast });
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, acceptLabel, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        document.getElementById('confirmAcceptBtn').textContent = acceptLabel;
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ---------- Tab Navigation ----------
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['storage', 'checkout', 'settings'].forEach(t => {
+          const section = document.getElementById('view-' + t);
+          if (section) section.classList.toggle('hidden', t !== tab);
+        });
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-ink', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-muted', !active);
+          btn.classList.toggle('hover:text-ink', !active);
+        });
+
+        if (tab === 'storage') {
+          renderStorage();
+        } else if (tab === 'checkout') {
+          renderCheckout();
+          setTimeout(() => {
+            const input = document.getElementById('checkoutSearchInput');
+            if (input) input.focus();
+          }, 50);
+        } else if (tab === 'settings') {
+          renderSettings();
+        }
+        refreshIcons();
+      }
+
+      function updateNavCartBadge() {
+        const badge = document.getElementById('navCartBadge');
+        const totalUnits = Object.values(state.cart).reduce((sum, q) => sum + (Number(q) || 0), 0);
+        if (totalUnits > 0) {
+          badge.textContent = String(totalUnits);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      // ---------- VIEW 1: STORAGE ----------
+      function renderStorage() {
+        const totalProducts = state.products.length;
+        const totalUnits = state.products.reduce((s, p) => s + (Number(p.stock) || 0), 0);
+        const totalValue = state.products.reduce((s, p) => s + (Number(p.cost) || 0) * (Number(p.stock) || 0), 0);
+
+        document.getElementById('statTotalProducts').textContent = totalProducts.toLocaleString('en-US');
+        document.getElementById('statTotalUnits').textContent = totalUnits.toLocaleString('en-US');
+        document.getElementById('statInventoryValue').textContent = formatMoney(totalValue);
+
+        // View toggle button state
+        const gridBtn = document.getElementById('viewGridBtn');
+        const listBtn = document.getElementById('viewListBtn');
+        gridBtn.className = `p-1.5 rounded-lg transition-colors ${state.viewMode === 'grid' ? 'bg-canvas text-ink' : 'text-muted hover:text-ink'}`;
+        listBtn.className = `p-1.5 rounded-lg transition-colors ${state.viewMode === 'list' ? 'bg-canvas text-ink' : 'text-muted hover:text-ink'}`;
+
+        const query = document.getElementById('storageSearchInput').value.trim().toLowerCase();
+        document.getElementById('storageSearchClear').classList.toggle('hidden', !query);
+        const sortBy = document.getElementById('storageSortSelect').value;
+
+        let items = state.products.filter(p => !query || p.name.toLowerCase().includes(query));
+        if (sortBy === 'name') items.sort((a, b) => a.name.localeCompare(b.name));
+        else if (sortBy === 'cost-desc') items.sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0));
+        else if (sortBy === 'cost-asc') items.sort((a, b) => (Number(a.cost) || 0) - (Number(b.cost) || 0));
+        else if (sortBy === 'stock-asc') items.sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
+        else items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        const container = document.getElementById('storageProductContainer');
+
+        if (state.products.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-canvas text-slate-400 mx-auto flex items-center justify-center mb-3">
+                <i data-lucide="package-plus" class="w-6 h-6"></i>
+              </div>
+              <h3 class="text-base font-semibold text-ink">Your storage is empty</h3>
+              <p class="text-sm text-muted mt-1 max-w-sm mx-auto">Add your first product with a name, cost, and photo to start tracking inventory and checking out customers.</p>
+              <button type="button" data-action="empty-add" class="mt-4 inline-flex items-center gap-1.5 bg-ink hover:bg-slate-800 text-white text-sm font-medium px-4 py-2.5 rounded-xl">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Add Product</span>
+              </button>
+            </div>
+          `;
+          refreshIcons();
+          return;
+        }
+
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white border border-line rounded-2xl p-10 text-center">
+              <p class="text-sm font-medium text-ink">No products match "${escapeHtml(query)}"</p>
+              <p class="text-xs text-muted mt-1">Try a different keyword or add it as a new product.</p>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.viewMode === 'grid') {
+          container.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              ${items.map(p => `
+                <div class="bg-white border border-line rounded-2xl overflow-hidden group hover:border-slate-300 hover:shadow-md transition-all flex flex-col">
+                  <div class="relative aspect-square bg-slate-100 overflow-hidden">
+                    ${productImageMarkup(p, 'w-full h-full group-hover:scale-[1.03] transition-transform duration-300')}
+                    <div class="absolute top-3 left-3">
+                      ${stockBadgeMarkup(p.stock)}
+                    </div>
+                  </div>
+                  <div class="p-4 flex-1 flex flex-col">
+                    <h3 class="text-sm font-semibold text-ink line-clamp-1" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h3>
+                    <p class="text-lg font-bold text-ink mt-1 tabular-nums">${formatMoney(p.cost)}</p>
+                    <div class="mt-4 pt-3 border-t border-line flex items-center justify-between gap-2">
+                      <button type="button" data-action="quick-checkout" data-id="${escapeHtml(p.id)}" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-canvas hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-ink transition-colors">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        <span>Checkout</span>
+                      </button>
+                      <button type="button" data-action="edit" data-id="${escapeHtml(p.id)}" class="p-2 rounded-xl text-slate-500 hover:text-ink hover:bg-canvas transition-colors" title="Edit product" aria-label="Edit ${escapeHtml(p.name)}">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                      </button>
+                      <button type="button" data-action="delete" data-id="${escapeHtml(p.id)}" class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete product" aria-label="Delete ${escapeHtml(p.name)}">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="bg-white border border-line rounded-2xl overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead>
+                    <tr class="border-b border-line bg-canvas/60 text-xs font-medium text-muted uppercase tracking-wider">
+                      <th class="py-3 px-4">Product</th>
+                      <th class="py-3 px-4">Cost</th>
+                      <th class="py-3 px-4">Stock</th>
+                      <th class="py-3 px-4">Stock Value</th>
+                      <th class="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-line">
+                    ${items.map(p => `
+                      <tr class="hover:bg-canvas/40 transition-colors">
+                        <td class="py-3 px-4">
+                          <div class="flex items-center gap-3">
+                            ${productImageMarkup(p, 'w-11 h-11 rounded-xl shrink-0')}
+                            <span class="font-medium text-ink">${escapeHtml(p.name)}</span>
+                          </div>
+                        </td>
+                        <td class="py-3 px-4 font-semibold text-ink tabular-nums whitespace-nowrap">${formatMoney(p.cost)}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">${stockBadgeMarkup(p.stock)}</td>
+                        <td class="py-3 px-4 text-muted tabular-nums whitespace-nowrap">${formatMoney((Number(p.cost) || 0) * (Number(p.stock) || 0))}</td>
+                        <td class="py-3 px-4">
+                          <div class="flex items-center justify-end gap-1">
+                            <button type="button" data-action="quick-checkout" data-id="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-ink transition-colors whitespace-nowrap">
+                              + Cart
+                            </button>
+                            <button type="button" data-action="edit" data-id="${escapeHtml(p.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-ink hover:bg-canvas transition-colors" title="Edit">
+                              <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" data-action="delete" data-id="${escapeHtml(p.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete">
+                              <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+        refreshIcons();
+      }
+
+      // ---------- PRODUCT MODAL ----------
+      function openProductModal(productId = null) {
+        const form = document.getElementById('productForm');
+        form.reset();
+        document.getElementById('productFormError').classList.add('hidden');
+        state.modalPhotoData = '';
+
+        if (productId) {
+          const p = state.products.find(x => x.id === productId);
+          if (!p) return;
+          document.getElementById('productModalTitle').textContent = 'Edit Product';
+          document.getElementById('saveProductBtn').textContent = 'Save Changes';
+          document.getElementById('productIdField').value = p.id;
+          document.getElementById('productNameInput').value = p.name;
+          document.getElementById('productCostInput').value = p.cost;
+          document.getElementById('productStockInput').value = p.stock;
+          state.modalPhotoData = p.photo || '';
+        } else {
+          document.getElementById('productModalTitle').textContent = 'Add Product';
+          document.getElementById('saveProductBtn').textContent = 'Save Product';
+          document.getElementById('productIdField').value = '';
+          document.getElementById('productStockInput').value = '1';
+        }
+
+        updatePhotoPreview();
+        document.getElementById('productModal').classList.remove('hidden');
+        refreshIcons();
+        setTimeout(() => document.getElementById('productNameInput').focus(), 40);
+      }
+
+      function closeProductModal() {
+        document.getElementById('productModal').classList.add('hidden');
+      }
+
+      function updatePhotoPreview() {
+        const box = document.getElementById('photoPreviewBox');
+        const removeBtn = document.getElementById('removePhotoBtn');
+        if (state.modalPhotoData) {
+          box.innerHTML = `<img src="${escapeHtml(state.modalPhotoData)}" alt="Preview" class="w-full h-full object-cover" />`;
+          removeBtn.classList.remove('hidden');
+        } else {
+          box.innerHTML = `<i data-lucide="image-plus" class="w-6 h-6 text-slate-400"></i>`;
+          removeBtn.classList.add('hidden');
+          refreshIcons();
+        }
+      }
+
+      function handlePhotoUpload(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showToast('Please select a valid image file.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            const maxDim = 420;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            state.modalPhotoData = canvas.toDataURL('image/jpeg', 0.8);
+            updatePhotoPreview();
+          };
+          img.onerror = function () {
+            showToast('Could not read that image.', 'error');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        event.target.value = '';
+      }
+
+      function handleProductSubmit(event) {
+        event.preventDefault();
+        const id = document.getElementById('productIdField').value.trim();
+        const name = document.getElementById('productNameInput').value.trim();
+        const costRaw = document.getElementById('productCostInput').value;
+        const stockRaw = document.getElementById('productStockInput').value;
+        const errEl = document.getElementById('productFormError');
+
+        const cost = parseFloat(costRaw);
+        const stock = Math.max(0, Math.floor(parseFloat(stockRaw) || 0));
+
+        if (!name) {
+          errEl.textContent = 'Please enter a product name.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (isNaN(cost) || cost < 0) {
+          errEl.textContent = 'Please enter a valid cost.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        if (id) {
+          const existing = state.products.find(p => p.id === id);
+          if (existing) {
+            existing.name = name;
+            existing.cost = cost;
+            existing.stock = stock;
+            existing.photo = state.modalPhotoData;
+          }
+          showToast(`Updated "${name}"`);
+        } else {
+          state.products.unshift({
+            id: 'prod_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name,
+            cost,
+            stock,
+            photo: state.modalPhotoData,
+            createdAt: Date.now()
+          });
+          showToast(`Added "${name}" to storage`);
+        }
+
+        saveState();
+        closeProductModal();
+        if (state.activeTab === 'storage') renderStorage();
+        else if (state.activeTab === 'checkout') renderCheckout();
+      }
+
+      // ---------- VIEW 2: CHECKOUT ----------
+      function addToCart(productId, qtyToAdd = 1) {
+        const product = state.products.find(p => p.id === productId);
+        if (!product) return;
+        const currentQty = Number(state.cart[productId]) || 0;
+        const nextQty = currentQty + Math.max(1, Math.floor(Number(qtyToAdd) || 1));
+        state.cart[productId] = nextQty;
+        updateNavCartBadge();
+        renderCheckoutCart();
+
+        if (nextQty > product.stock) {
+          showToast(`Note: only ${product.stock} "${product.name}" in stock`, 'warning');
+        }
+      }
+
+      function setCartQty(productId, rawQty) {
+        const qty = Math.floor(Number(rawQty));
+        if (isNaN(qty) || qty <= 0) {
+          delete state.cart[productId];
+        } else {
+          state.cart[productId] = qty;
+        }
+        updateNavCartBadge();
+        renderCheckoutCart();
+      }
+
+      function renderCheckoutSearchResults() {
+        const input = document.getElementById('checkoutSearchInput');
+        const dropdown = document.getElementById('checkoutSearchResults');
+        const clearBtn = document.getElementById('checkoutSearchClear');
+        const query = input.value;
+        clearBtn.classList.toggle('hidden', !query.trim());
+
+        if (!query.trim()) {
+          state.currentSearchMatches = [];
+          state.searchActiveIndex = -1;
+          dropdown.classList.add('hidden');
+          dropdown.innerHTML = '';
+          return;
+        }
+
+        const matches = smartSearchProducts(query);
+        state.currentSearchMatches = matches;
+        if (state.searchActiveIndex >= matches.length) state.searchActiveIndex = matches.length > 0 ? 0 : -1;
+
+        dropdown.classList.remove('hidden');
+
+        if (matches.length === 0) {
+          dropdown.innerHTML = `
+            <div class="p-6 text-center">
+              <p class="text-sm font-medium text-ink">No matching product found</p>
+              <p class="text-xs text-muted mt-1">Try another name or add it to Storage first.</p>
+            </div>
+          `;
+          return;
+        }
+
+        dropdown.innerHTML = matches.map((p, idx) => {
+          const isActive = idx === state.searchActiveIndex;
+          return `
+            <div data-search-row="${escapeHtml(p.id)}" data-idx="${idx}" class="flex items-center justify-between gap-3 p-3 cursor-pointer transition-colors ${isActive ? 'bg-emerald-50/80' : 'hover:bg-canvas'}">
+              <div class="flex items-center gap-3 min-w-0">
+                ${productImageMarkup(p, 'w-12 h-12 rounded-xl shrink-0')}
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-ink truncate">${highlightMatch(p.name, query)}</p>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-sm font-bold text-emerald-700 tabular-nums">${formatMoney(p.cost)}</span>
+                    ${stockBadgeMarkup(p.stock)}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0" data-no-row-click="true">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value="1"
+                  data-search-qty="${escapeHtml(p.id)}"
+                  aria-label="Quantity for ${escapeHtml(p.name)}"
+                  class="w-16 px-2 py-1.5 bg-white border border-line rounded-lg text-center text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  data-action="add-from-search"
+                  data-id="${escapeHtml(p.id)}"
+                  class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      function renderCheckoutQuickPick() {
+        const grid = document.getElementById('checkoutQuickPickGrid');
+        document.getElementById('checkoutAvailableCount').textContent = `${state.products.length} ${state.products.length === 1 ? 'item' : 'items'}`;
+
+        if (state.products.length === 0) {
+          grid.innerHTML = `
+            <div class="sm:col-span-2 bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+              <p class="text-sm font-medium text-ink">No products in storage yet</p>
+              <p class="text-xs text-muted mt-1">Click "+ Add Product" at the top to add items.</p>
+            </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = state.products.map(p => `
+          <button
+            type="button"
+            data-action="quick-add-card"
+            data-id="${escapeHtml(p.id)}"
+            class="text-left bg-white border border-line hover:border-emerald-400 hover:shadow-sm rounded-2xl p-3 flex items-center gap-3 transition-all group"
+          >
+            ${productImageMarkup(p, 'w-14 h-14 rounded-xl shrink-0')}
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-ink truncate group-hover:text-emerald-700 transition-colors">${escapeHtml(p.name)}</p>
+              <p class="text-sm font-bold text-ink mt-0.5 tabular-nums">${formatMoney(p.cost)}</p>
+              <div class="mt-1">${stockBadgeMarkup(p.stock)}</div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-canvas group-hover:bg-emerald-600 group-hover:text-white text-slate-500 flex items-center justify-center shrink-0 transition-colors">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </div>
+          </button>
+        `).join('');
+        refreshIcons();
+      }
+
+      function renderCheckoutCart() {
+        const cartList = document.getElementById('checkoutCartList');
+        const clearBtn = document.getElementById('clearCartBtn');
+        const completeBtn = document.getElementById('completeSaleBtn');
+
+        // Prune deleted products from cart
+        Object.keys(state.cart).forEach(pid => {
+          if (!state.products.some(p => p.id === pid)) delete state.cart[pid];
+        });
+
+        const entries = Object.entries(state.cart)
+          .map(([pid, qty]) => ({ product: state.products.find(p => p.id === pid), qty: Number(qty) || 0 }))
+          .filter(e => e.product && e.qty > 0);
+
+        clearBtn.classList.toggle('hidden', entries.length === 0);
+        completeBtn.disabled = entries.length === 0;
+
+        if (entries.length === 0) {
+          cartList.innerHTML = `
+            <div class="py-14 px-6 text-center">
+              <div class="w-12 h-12 rounded-full bg-canvas text-slate-400 mx-auto flex items-center justify-center mb-3">
+                <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-medium text-ink">Order is empty</p>
+              <p class="text-xs text-muted mt-1">Search a product by name above or tap an item to add it here.</p>
+            </div>
+          `;
+          document.getElementById('cartTotalItems').textContent = '0';
+          document.getElementById('cartSubtotal').textContent = formatMoney(0);
+          document.getElementById('cartGrandTotal').textContent = formatMoney(0);
+          refreshIcons();
+          return;
+        }
+
+        let totalUnits = 0;
+        let subtotal = 0;
+
+        cartList.innerHTML = entries.map(({ product, qty }) => {
+          const lineTotal = (Number(product.cost) || 0) * qty;
+          totalUnits += qty;
+          subtotal += lineTotal;
+          const overStock = qty > (Number(product.stock) || 0);
+          return `
+            <div class="p-4 flex gap-3 items-start">
+              ${productImageMarkup(product, 'w-12 h-12 rounded-xl shrink-0')}
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-ink truncate">${escapeHtml(product.name)}</p>
+                    <p class="text-xs text-muted tabular-nums">${formatMoney(product.cost)} each</p>
+                  </div>
+                  <button type="button" data-action="remove-cart" data-id="${escapeHtml(product.id)}" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors" title="Remove">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                  <div class="inline-flex items-center bg-canvas border border-line rounded-xl p-0.5">
+                    <button type="button" data-action="dec-cart" data-id="${escapeHtml(product.id)}" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-ink transition-colors" aria-label="Decrease quantity">
+                      <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value="${qty}"
+                      data-cart-qty-input="${escapeHtml(product.id)}"
+                      aria-label="Customer buying quantity for ${escapeHtml(product.name)}"
+                      class="w-12 bg-transparent text-center text-sm font-semibold text-ink tabular-nums focus:outline-none"
+                    />
+                    <button type="button" data-action="inc-cart" data-id="${escapeHtml(product.id)}" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-ink transition-colors" aria-label="Increase quantity">
+                      <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <span class="text-sm font-bold text-ink tabular-nums">${formatMoney(lineTotal)}</span>
+                </div>
+
+                ${overStock ? `<p class="mt-1.5 text-[11px] font-medium text-amber-700 flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i>Only ${product.stock} currently in stock</p>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const discountVal = Math.max(0, Number(state.discount) || 0);
+        const grandTotal = Math.max(0, subtotal - discountVal);
+
+        document.getElementById('cartTotalItems').textContent = String(totalUnits);
+        document.getElementById('cartSubtotal').textContent = formatMoney(subtotal);
+        document.getElementById('cartGrandTotal').textContent = formatMoney(grandTotal);
+        refreshIcons();
+      }
+
+      function renderCheckout() {
+        document.getElementById('cartDiscountInput').value = state.discount || 0;
+        renderCheckoutQuickPick();
+        renderCheckoutSearchResults();
+        renderCheckoutCart();
+      }
+
+      function completeSale() {
+        const entries = Object.entries(state.cart)
+          .map(([pid, qty]) => ({ product: state.products.find(p => p.id === pid), qty: Number(qty) || 0 }))
+          .filter(e => e.product && e.qty > 0);
+
+        if (entries.length === 0) return;
+
+        let subtotal = 0;
+        const saleItems = entries.map(({ product, qty }) => {
+          const lineTotal = (Number(product.cost) || 0) * qty;
+          subtotal += lineTotal;
+          // Deduct stock cleanly (floor at 0)
+          product.stock = Math.max(0, (Number(product.stock) || 0) - qty);
+          return {
+            productId: product.id,
+            name: product.name,
+            unitCost: Number(product.cost) || 0,
+            qty,
+            lineTotal
+          };
+        });
+
+        const discount = Math.min(subtotal, Math.max(0, Number(state.discount) || 0));
+        const total = Math.max(0, subtotal - discount);
+
+        const sale = {
+          id: 'sale_' + Date.now(),
+          timestamp: Date.now(),
+          items: saleItems,
+          subtotal,
+          discount,
+          total
+        };
+
+        state.sales.unshift(sale);
+        state.cart = {};
+        state.discount = 0;
+        saveState();
+        updateNavCartBadge();
+        renderCheckout();
+        showReceipt(sale);
+      }
+
+      function showReceipt(sale) {
+        const date = new Date(sale.timestamp);
+        document.getElementById('receiptTimestamp').textContent = date.toLocaleString(undefined, {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        });
+        document.getElementById('receiptItems').innerHTML = sale.items.map(it => `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-medium text-ink truncate">${escapeHtml(it.name)}</p>
+              <p class="text-xs text-muted tabular-nums">${it.qty} × ${formatMoney(it.unitCost)}</p>
+            </div>
+            <span class="font-semibold text-ink tabular-nums shrink-0">${formatMoney(it.lineTotal)}</span>
+          </div>
+        `).join('');
+
+        const discRow = document.getElementById('receiptDiscountRow');
+        if (sale.discount > 0) {
+          discRow.classList.remove('hidden');
+          document.getElementById('receiptDiscountVal').textContent = '−' + formatMoney(sale.discount);
+        } else {
+          discRow.classList.add('hidden');
+        }
+        document.getElementById('receiptTotalVal').textContent = formatMoney(sale.total);
+        document.getElementById('receiptModal').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      // ---------- VIEW 3: ADVANCED SETTINGS & ANNUAL EARNINGS ----------
+      function renderSettings() {
+        document.getElementById('currencySelect').value = state.currency;
+
+        // Gather available years
+        const yearsSet = new Set([CURRENT_YEAR]);
+        state.sales.forEach(s => {
+          const y = new Date(s.timestamp).getFullYear();
+          if (!isNaN(y)) yearsSet.add(y);
+        });
+        const years = Array.from(yearsSet).sort((a, b) => b - a);
+        if (!years.includes(state.selectedYear)) state.selectedYear = years[0];
+
+        const yearSelect = document.getElementById('earningsYearSelect');
+        yearSelect.innerHTML = years.map(y => `<option value="${y}" ${y === state.selectedYear ? 'selected' : ''}>${y}</option>`).join('');
+
+        const yearSales = state.sales.filter(s => new Date(s.timestamp).getFullYear() === state.selectedYear);
+        const annualTotal = yearSales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
+        const orderCount = yearSales.length;
+        const unitsSold = yearSales.reduce((sum, s) => sum + (s.items || []).reduce((a, it) => a + (Number(it.qty) || 0), 0), 0);
+        const avgOrder = orderCount > 0 ? annualTotal / orderCount : 0;
+
+        document.getElementById('earningsAnnualTotal').textContent = formatMoney(annualTotal);
+        document.getElementById('earningsYearLabel').textContent = `Total revenue in ${state.selectedYear}`;
+        document.getElementById('earningsOrderCount').textContent = orderCount.toLocaleString('en-US');
+        document.getElementById('earningsUnitsSold').textContent = unitsSold.toLocaleString('en-US');
+        document.getElementById('earningsAvgOrder').textContent = formatMoney(avgOrder);
+
+        // Monthly breakdown array
+        const monthlyTotals = new Array(12).fill(0);
+        yearSales.forEach(s => {
+          const m = new Date(s.timestamp).getMonth();
+          if (m >= 0 && m < 12) monthlyTotals[m] += Number(s.total) || 0;
+        });
+
+        renderEarningsChart(monthlyTotals, orderCount === 0);
+        renderSalesHistory(yearSales);
+      }
+
+      function renderEarningsChart(monthlyTotals, isEmpty) {
+        const overlay = document.getElementById('chartEmptyOverlay');
+        overlay.classList.toggle('hidden', !isEmpty);
+
+        const canvas = document.getElementById('annualEarningsChart');
+        const ctx = canvas.getContext('2d');
+        const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        if (earningsChartInstance) {
+          earningsChartInstance.destroy();
+        }
+
+        earningsChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Earnings',
+              data: monthlyTotals,
+              backgroundColor: monthlyTotals.map(v => v > 0 ? '#059669' : '#E5E7EB'),
+              borderRadius: 8,
+              borderSkipped: false,
+              maxBarThickness: 36
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#111827',
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label: function (context) {
+                    return ' ' + formatMoney(context.parsed.y || 0);
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#6B7280', font: { family: 'Inter', size: 12 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: '#F1F5F9' },
+                border: { display: false },
+                ticks: {
+                  color: '#6B7280',
+                  font: { family: 'Inter', size: 11 },
+                  callback: function (value) {
+                    if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
+                    if (value >= 1000) return (value / 1000).toFixed(0) + 'k';
+                    return value;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderSalesHistory(salesList) {
+        const container = document.getElementById('salesHistoryContainer');
+        document.getElementById('salesLogCount').textContent = `${salesList.length} ${salesList.length === 1 ? 'sale' : 'sales'}`;
+
+        if (salesList.length === 0) {
+          container.innerHTML = `
+            <div class="p-10 text-center">
+              <p class="text-sm font-medium text-ink">No sales yet in ${state.selectedYear}</p>
+              <p class="text-xs text-muted mt-1">Completed orders from Checkout will be listed here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = salesList.map(s => {
+          const d = new Date(s.timestamp);
+          const dateLabel = d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+          const summary = (s.items || []).map(it => `${it.qty}× ${escapeHtml(it.name)}`).join(', ');
+          return `
+            <div class="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-ink truncate">${summary || 'Order'}</p>
+                <p class="text-xs text-muted mt-0.5">${escapeHtml(dateLabel)}</p>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-sm font-bold text-emerald-700 tabular-nums">${formatMoney(s.total)}</span>
+                <button type="button" data-action="void-sale" data-id="${escapeHtml(s.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="Delete sale record & restore stock">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      // ---------- Data Export / Import ----------
+      function exportBackup() {
+        const payload = JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          currency: state.currency,
+          products: state.products,
+          sales: state.sales
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `stora-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup exported');
+      }
+
+      function importBackup(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!Array.isArray(parsed.products)) throw new Error('Invalid format');
+            state.products = parsed.products;
+            state.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
+            if (['UZS', 'USD', 'EUR'].includes(parsed.currency)) state.currency = parsed.currency;
+            state.cart = {};
+            saveState();
+            updateNavCartBadge();
+            renderSettings();
+            showToast('Backup imported successfully');
+          } catch (err) {
+            showToast('Could not import file. Invalid JSON backup.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+      }
+
+      // ---------- Event Listeners ----------
+      function bindEvents() {
+        // Brand & tabs
+        document.getElementById('brandHomeBtn').addEventListener('click', () => switchTab('storage'));
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        document.getElementById('openAddProductBtn').addEventListener('click', () => openProductModal(null));
+        document.getElementById('storageQuickCheckoutBtn').addEventListener('click', () => switchTab('checkout'));
+
+        // Storage filters
+        document.getElementById('storageSearchInput').addEventListener('input', renderStorage);
+        document.getElementById('storageSearchClear').addEventListener('click', () => {
+          document.getElementById('storageSearchInput').value = '';
+          renderStorage();
+        });
+        document.getElementById('storageSortSelect').addEventListener('change', renderStorage);
+        document.getElementById('viewGridBtn').addEventListener('click', () => {
+          state.viewMode = 'grid';
+          saveState();
+          renderStorage();
+        });
+        document.getElementById('viewListBtn').addEventListener('click', () => {
+          state.viewMode = 'list';
+          saveState();
+          renderStorage();
+        });
+
+        // Storage product actions (event delegation)
+        document.getElementById('storageProductContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+          if (action === 'empty-add') {
+            openProductModal(null);
+          } else if (action === 'edit') {
+            openProductModal(id);
+          } else if (action === 'delete') {
+            const p = state.products.find(x => x.id === id);
+            if (!p) return;
+            openConfirm('Delete product?', `"${p.name}" will be removed from your storage.`, 'Delete', () => {
+              state.products = state.products.filter(x => x.id !== id);
+              delete state.cart[id];
+              saveState();
+              updateNavCartBadge();
+              renderStorage();
+              showToast(`Deleted "${p.name}"`);
+            });
+          } else if (action === 'quick-checkout') {
+            addToCart(id, 1);
+            const p = state.products.find(x => x.id === id);
+            showToast(`Added "${p ? p.name : 'item'}" to checkout`);
+            switchTab('checkout');
+          }
+        });
+
+        // Product modal
+        document.getElementById('closeProductModalBtn').addEventListener('click', closeProductModal);
+        document.getElementById('cancelProductModalBtn').addEventListener('click', closeProductModal);
+        document.getElementById('productModal').addEventListener('click', (e) => {
+          if (e.target.id === 'productModal') closeProductModal();
+        });
+        document.getElementById('productPhotoInput').addEventListener('change', handlePhotoUpload);
+        document.getElementById('removePhotoBtn').addEventListener('click', () => {
+          state.modalPhotoData = '';
+          updatePhotoPreview();
+        });
+        document.getElementById('productForm').addEventListener('submit', handleProductSubmit);
+
+        // Confirm modal
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirmModal') closeConfirm();
+        });
+        document.getElementById('confirmAcceptBtn').addEventListener('click', () => {
+          const cb = confirmCallback;
+          closeConfirm();
+          if (typeof cb === 'function') cb();
+        });
+
+        // Receipt modal
+        document.getElementById('closeReceiptBtn').addEventListener('click', () => {
+          document.getElementById('receiptModal').classList.add('hidden');
+        });
+        document.getElementById('receiptModal').addEventListener('click', (e) => {
+          if (e.target.id === 'receiptModal') document.getElementById('receiptModal').classList.add('hidden');
+        });
+
+        // Checkout smart search
+        const checkoutSearch = document.getElementById('checkoutSearchInput');
+        checkoutSearch.addEventListener('input', () => {
+          state.searchActiveIndex = 0;
+          renderCheckoutSearchResults();
+        });
+        checkoutSearch.addEventListener('keydown', (e) => {
+          const matches = state.currentSearchMatches;
+          if (!matches.length) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            state.searchActiveIndex = (state.searchActiveIndex + 1) % matches.length;
+            renderCheckoutSearchResults();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            state.searchActiveIndex = (state.searchActiveIndex - 1 + matches.length) % matches.length;
+            renderCheckoutSearchResults();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const chosen = matches[Math.max(0, state.searchActiveIndex)];
+            if (chosen) {
+              const qtyInput = document.querySelector(`[data-search-qty="${chosen.id}"]`);
+              const qty = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+              addToCart(chosen.id, qty);
+              checkoutSearch.value = '';
+              renderCheckoutSearchResults();
+            }
+          } else if (e.key === 'Escape') {
+            checkoutSearch.value = '';
+            renderCheckoutSearchResults();
+          }
+        });
+
+        document.getElementById('checkoutSearchClear').addEventListener('click', () => {
+          checkoutSearch.value = '';
+          renderCheckoutSearchResults();
+          checkoutSearch.focus();
+        });
+
+        document.getElementById('checkoutSearchResults').addEventListener('click', (e) => {
+          const addBtn = e.target.closest('button[data-action="add-from-search"]');
+          if (addBtn) {
+            const id = addBtn.dataset.id;
+            const qtyInput = document.querySelector(`[data-search-qty="${id}"]`);
+            const qty = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+            addToCart(id, qty);
+            checkoutSearch.value = '';
+            renderCheckoutSearchResults();
+            checkoutSearch.focus();
+            return;
+          }
+          if (e.target.closest('[data-no-row-click="true"]')) return;
+          const row = e.target.closest('[data-search-row]');
+          if (row) {
+            const id = row.dataset.searchRow;
+            const qtyInput = document.querySelector(`[data-search-qty="${id}"]`);
+            const qty = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+            addToCart(id, qty);
+            checkoutSearch.value = '';
+            renderCheckoutSearchResults();
+            checkoutSearch.focus();
+          }
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+          const searchContainer = document.getElementById('checkoutSearchInput').parentElement;
+          if (searchContainer && !searchContainer.contains(e.target)) {
+            document.getElementById('checkoutSearchResults').classList.add('hidden');
+          }
+        });
+        checkoutSearch.addEventListener('focus', () => {
+          if (checkoutSearch.value.trim()) renderCheckoutSearchResults();
+        });
+
+        // Quick pick cards
+        document.getElementById('checkoutQuickPickGrid').addEventListener('click', (e) => {
+          const card = e.target.closest('button[data-action="quick-add-card"]');
+          if (card) addToCart(card.dataset.id, 1);
+        });
+
+        // Cart controls
+        document.getElementById('checkoutCartList').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          const cur = Number(state.cart[id]) || 0;
+          if (btn.dataset.action === 'inc-cart') setCartQty(id, cur + 1);
+          else if (btn.dataset.action === 'dec-cart') setCartQty(id, cur - 1);
+          else if (btn.dataset.action === 'remove-cart') setCartQty(id, 0);
+        });
+
+        document.getElementById('checkoutCartList').addEventListener('change', (e) => {
+          const input = e.target.closest('input[data-cart-qty-input]');
+          if (input) setCartQty(input.dataset.cartQtyInput, input.value);
+        });
+
+        document.getElementById('cartDiscountInput').addEventListener('input', (e) => {
+          state.discount = Math.max(0, parseFloat(e.target.value) || 0);
+          renderCheckoutCart();
+        });
+
+        document.getElementById('clearCartBtn').addEventListener('click', () => {
+          state.cart = {};
+          state.discount = 0;
+          document.getElementById('cartDiscountInput').value = 0;
+          updateNavCartBadge();
+          renderCheckoutCart();
+        });
+
+        document.getElementById('completeSaleBtn').addEventListener('click', completeSale);
+
+        // Settings listeners
+        document.getElementById('earningsYearSelect').addEventListener('change', (e) => {
+          state.selectedYear = Number(e.target.value) || CURRENT_YEAR;
+          renderSettings();
+        });
+
+        document.getElementById('currencySelect').addEventListener('change', (e) => {
+          state.currency = e.target.value;
+          saveState();
+          renderSettings();
+          showToast(`Currency updated to ${state.currency}`);
+        });
+
+        document.getElementById('salesHistoryContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action="void-sale"]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          openConfirm('Delete sale record?', 'This will remove the sale from annual earnings and restore its item quantities to storage.', 'Delete & Restore', () => {
+            const sale = state.sales.find(s => s.id === id);
+            if (sale && Array.isArray(sale.items)) {
+              sale.items.forEach(it => {
+                const p = state.products.find(x => x.id === it.productId);
+                if (p) p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 0);
+              });
+            }
+            state.sales = state.sales.filter(s => s.id !== id);
+            saveState();
+            renderSettings();
+            showToast('Sale removed and stock restored');
+          });
+        });
+
+        document.getElementById('exportDataBtn').addEventListener('click', exportBackup);
+        document.getElementById('importDataInput').addEventListener('change', importBackup);
+
+        document.getElementById('resetSampleBtn').addEventListener('click', () => {
+          openConfirm('Restore sample products?', 'This replaces your current product list with the 4 starter sample items.', 'Restore', () => {
+            state.products = cloneSamples();
+            state.cart = {};
+            saveState();
+            updateNavCartBadge();
+            renderSettings();
+            showToast('Sample products restored');
+          });
+        });
+
+        document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+          openConfirm('Clear all data?', 'This will permanently delete all products and sales history in this browser.', 'Clear Everything', () => {
+            state.products = [];
+            state.sales = [];
+            state.cart = {};
+            state.discount = 0;
+            saveState();
+            updateNavCartBadge();
+            renderSettings();
+            showToast('All data cleared');
+          });
+        });
+
+        // Escape key closes modals
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!document.getElementById('productModal').classList.contains('hidden')) closeProductModal();
+            if (!document.getElementById('confirmModal').classList.contains('hidden')) closeConfirm();
+            if (!document.getElementById('receiptModal').classList.contains('hidden')) {
+              document.getElementById('receiptModal').classList.add('hidden');
+            }
+          }
+        });
+      }
+
+      // ---------- Init ----------
+      loadState();
+      bindEvents();
+      updateNavCartBadge();
+      switchTab('storage');
+    })();
+  </script>
+</body>
+</html>

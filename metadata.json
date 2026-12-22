@@ -1,0 +1,6 @@
+{
+  "name": "Stora — Storage & Checkout",
+  "description": "Offline-first installable storage management and smart checkout app stored directly on your device.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
