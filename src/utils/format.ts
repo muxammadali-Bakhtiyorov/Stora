@@ -24,7 +24,7 @@ export function allowsDecimalUnit(unit?: string): boolean {
   return ['kg', 'g', 'l', 'ml', 'm', 'cm', 'oz', 'lb', 'кг', 'г', 'л', 'м'].includes(u);
 }
 
-export function createSampleProducts(language: LanguageCode = 'en'): Product[] {
+export function createSampleProducts(language: LanguageCode = 'uz'): Product[] {
   const now = Date.now();
   const s = getTranslations(language).samples;
   const defaultUnit = language === 'ru' ? 'шт' : language === 'uz' ? 'dona' : 'pcs';

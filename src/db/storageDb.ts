@@ -24,7 +24,7 @@ const DEFAULT_PREFS: AppPreferences = {
   currency: 'UZS',
   viewMode: 'grid',
   defaultTrackStock: true,
-  language: 'en',
+  language: 'uz',
   theme: 'dark',
 };
 
@@ -150,7 +150,7 @@ function readLegacyLocalStorage(): LoadedStore | null {
         currency,
         viewMode: parsed.viewMode === 'list' ? 'list' : 'grid',
         defaultTrackStock: true,
-        language: isValidLang(parsed.language) ? parsed.language : 'en',
+        language: isValidLang(parsed.language) ? parsed.language : 'uz',
         theme: isValidTheme(parsed.theme) ? parsed.theme : 'dark',
       },
     };
@@ -236,7 +236,7 @@ export async function loadAllData(): Promise<LoadedStore> {
       return {...fallback, products: mig.products};
     }
     return {
-      products: createSampleProducts('en'),
+      products: createSampleProducts('uz'),
       sales: [],
       preferences: DEFAULT_PREFS,
     };
@@ -248,7 +248,7 @@ export async function loadAllData(): Promise<LoadedStore> {
   if (!seeded) {
     const legacy = readLegacyLocalStorage();
     const initial: LoadedStore = legacy ?? {
-      products: createSampleProducts('en'),
+      products: createSampleProducts('uz'),
       sales: [],
       preferences: DEFAULT_PREFS,
     };
@@ -292,7 +292,7 @@ export async function loadAllData(): Promise<LoadedStore> {
           : 'UZS',
       viewMode: preferences?.viewMode === 'list' ? 'list' : 'grid',
       defaultTrackStock: preferences?.defaultTrackStock !== false,
-      language: isValidLang(preferences?.language) ? preferences.language : 'en',
+      language: isValidLang(preferences?.language) ? preferences.language : 'uz',
       theme: isValidTheme(preferences?.theme) ? preferences.theme : 'dark',
     },
   };

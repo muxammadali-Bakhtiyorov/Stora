@@ -52,7 +52,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [currency, setCurrency] = useState<CurrencyCode>('UZS');
-  const [language, setLanguage] = useState<LanguageCode>('en');
+  const [language, setLanguage] = useState<LanguageCode>('uz');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [defaultTrackStock, setDefaultTrackStock] = useState(true);
@@ -120,7 +120,7 @@ export default function App() {
         setProducts(data.products);
         setSales(data.sales);
         setCurrency(data.preferences.currency);
-        setLanguage(data.preferences.language ?? 'en');
+        setLanguage(data.preferences.language ?? 'uz');
         setTheme(data.preferences.theme ?? 'dark');
         setViewMode(data.preferences.viewMode);
         setDefaultTrackStock(data.preferences.defaultTrackStock);
@@ -129,9 +129,9 @@ export default function App() {
       })
       .catch(() => {
         if (!active) return;
-        setProducts(createSampleProducts('en'));
+        setProducts(createSampleProducts('uz'));
         setHydrated(true);
-        showToast(getTranslations('en').toasts.storageReadError, 'error');
+        showToast(getTranslations('uz').toasts.storageReadError, 'error');
       });
     return () => {
       active = false;
