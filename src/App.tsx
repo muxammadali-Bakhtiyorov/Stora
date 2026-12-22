@@ -38,13 +38,17 @@ interface ConfirmState {
 }
 
 export default function App() {
-  // Installed standalone PWA launches straight into the app; web browser opens the landing page
+  // Installed standalone PWA or native Capacitor APK launches straight into the app
   const [surface, setSurface] = useState<'landing' | 'app'>(() => {
     if (typeof window === 'undefined') return 'landing';
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as {standalone?: boolean}).standalone === true;
-    return isStandalone ? 'app' : 'landing';
+    const isCapacitorNative = Boolean(
+      (window as unknown as {Capacitor?: {isNativePlatform?: () => boolean}})
+        .Capacitor?.isNativePlatform?.()
+    );
+    return isStandalone || isCapacitorNative ? 'app' : 'landing';
   });
   const [landingApkOpen, setLandingApkOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
